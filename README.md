@@ -536,6 +536,133 @@ instead of expecting these assertions to pass. Retain the original raw bytes,
 CSV bytes and both sidecars for a complete archive. Use the recorded Python
 and pandas versions and CSV line terminator when checking byte-for-byte regeneration.
 
+## v0.3.1 — SBDB object enrichment
+
+```bash
+python manage.py enrich-sbdb --limit 5
+python manage.py enrich-sbdb --limit 5 --offline
+python manage.py enrich-sbdb --limit 5 --refresh
+```
+
+The command selects unique trimmed CAD `des` strings in CSV order, keeping
+the first record index and the encounter count for each selected designation.
+Absent identifiers and null tokens are counted as `missing_designation`.
+Control characters, wildcard characters and overlong identifiers are counted
+as `invalid_designation`. Leading zeros, case and internal whitespace are
+preserved. The limit defaults to 5 and accepts 1–50. The CSV limit is 32 MiB.
+
+Each uncached designation gets a single sequential request to the
+[JPL SBDB API v1.3](https://ssd-api.jpl.nasa.gov/doc/sbdb.html) with `des`,
+`phys-par=1` and `full-prec=1`. Connect and read timeouts are 5 and 10
+seconds per operation. The body is streamed with a 1 MiB cap and an elapsed
+time check. Requests have no automatic retries or redirect following.
+
+A join requires an exact match to the trimmed returned primary `object.des`
+and a decimal-string `spkid` supplied by SBDB. SPK IDs are returned identifiers,
+with no independent CAD-side comparison. An alias, absent object, ambiguous
+candidate list or identity mismatch cannot establish a join. There is no
+heuristic name matching. In a partially successful run, individual failures
+and unresolved objects are in the summary, and the command still writes the
+successful records. Check the summary counts for completeness.
+
+### Cache and provenance
+
+- `data/raw/sbdb/<sha256-of-designation>.json` stores the exact response body
+  for each verified designation. The adjacent `.sbdb-acquisition.json`
+  receipt (schema 1) records raw SHA-256, byte count and historical path,
+  UTC acquisition time, source, API version, actual prepared parameters,
+  sanitized final URL, requested designation and returned identity evidence.
+- A cache hit rechecks the receipt, bytes and designation evidence. It
+  preserves the original acquisition time. The runtime
+  `acquisition_status` is separate from the event in the receipt. Offline
+  mode reports cache misses and makes no HTTP requests. An invalid cache
+  requires explicit `--refresh` or restoration of a matching pair.
+- Refresh replaces the active pair after a newly verified result and retains
+  the prior verified pair under `raw/sbdb/history/`. A failed refresh leaves
+  the active pair intact. History is retained until manually archived or
+  removed. The cache uses the CAD provenance writer lock and pending-receipt
+  recovery protocol above. Keep matching raw files and receipts together.
+- `data/processed/sbdb_objects.json` contains the verified records.
+  `outputs/sbdb_enrichment_summary.json` contains selection counts, per-object
+  decisions and acquisition/cache states, response hashes when a response was
+  parsed, availability, software versions, CAD provenance and the normalized
+  output hash. Unresolved responses with usable bodies are hashed in the
+  summary, with no raw cache entry. For a cached CSV with no provenance
+  sidecar, the enrichment report identifies the CAD chain as incomplete.
+
+The client, identity checks, cache, normalizer and CLI are implemented in
+`sbdb_client.py`, `sbdb_identity.py`, `sbdb_cache.py`,
+`sbdb_normalization.py` and `scripts/enrich_sbdb.py`, respectively.
+
+### Scientific fields and interpretation
+
+The normalized output retains identity, orbit class, orbit solution ID and
+date, epoch of osculation, covariance epoch when reported, observation and
+fit metadata, and the source orbital elements and uncertainties. Elements
+describe heliocentric ecliptic osculating orbits at the reported JD TDB epoch.
+The source equinox is retained with the documented IAU76/80 ecliptic frame.
+Epoch, equinox, solution date and UTC receipt time describe different things.
+Comparing elements across epochs requires accounting for the epoch difference.
+The Earth MOID is a geometric minimum distance between orbits and does not
+describe a particular encounter or its probability.
+
+Physical entries retain source names, units, references and uncertainties.
+Examples include absolute magnitude, diameter, geometric albedo, rotation
+period and spectral type when available. Valid numerics are retained as
+source-precision strings. Unavailable or invalid values are represented by
+null and an availability status. Repeated measurements are kept in source
+order. A missing orbit or physical-parameter section is null. The local
+hashes verify the bytes against their receipts. They do not authenticate the
+source or guarantee that the current SBDB solution matches the historical
+CAD solution.
+
+### Google Colab validation with real SBDB responses
+
+Run in a fresh notebook. The online step needs network access to JPL. To use
+an existing CAD archive, copy its `raw` and `processed` directories under
+`SCI_DATA_DIR` before running the commands. A CSV by itself also works.
+
+```python
+!git clone --branch feat/v0.3.1-sbdb-enrichment https://github.com/DedeAssann/asteroid_tracker.git
+%cd asteroid_tracker
+!python manage.py setup --current
+!python manage.py test --current -q
+
+import os
+os.environ["SCI_DATA_DIR"] = "/content/asteroid-v031/data"
+os.environ["SCI_OUTPUT_DIR"] = "/content/asteroid-v031/outputs"
+# For a fresh CAD dataset, run the next two lines.
+!python manage.py download --current
+!python manage.py run --current
+!python manage.py enrich-sbdb --current --limit 5
+```
+
+```python
+from hashlib import sha256
+import json
+from pathlib import Path
+
+data = Path(os.environ["SCI_DATA_DIR"])
+report_file = Path(os.environ["SCI_OUTPUT_DIR"]) / "sbdb_enrichment_summary.json"
+normalized = data / "processed/sbdb_objects.json"
+online = json.loads(report_file.read_bytes())
+assert online["counts"]["successful"] > 0, online["objects"]
+assert sha256(normalized.read_bytes()).hexdigest() == online["normalized_output"]["sha256"]
+for item in online["objects"]:
+    if item["status"] != "successful":
+        print(item["des"], item["status"], item["identity_resolution"], item.get("reason"))
+        continue
+    metadata = item["sbdb_response"]
+    raw = data / "raw/sbdb" / Path(metadata["raw"]["path"]).name
+    assert sha256(raw.read_bytes()).hexdigest() == metadata["raw"]["sha256"]
+    assert item["des"] == metadata["identity_resolution"]["returned_identifiers"]["des"]
+before = normalized.read_bytes()
+!python manage.py enrich-sbdb --current --limit 5 --offline
+offline = json.loads(report_file.read_bytes())
+assert offline["counts"]["cached"] == online["counts"]["successful"]
+assert normalized.read_bytes() == before
+```
+
 ## Project structure
 
 ```text
