@@ -42,7 +42,13 @@ def _pending(receipt):
     return receipt.with_name(receipt.name + ".pending")
 
 
-def _timestamp_valid(value):
+def has_artifact_receipt(path, kind):
+    """Distinguish a missing cache from an orphaned publication receipt."""
+    receipt = receipt_path(path, kind)
+    return receipt.exists() or _pending(receipt).exists()
+
+
+def valid_utc_timestamp(value):
     try:
         stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
         return stamp.utcoffset() == timezone.utc.utcoffset(stamp)
@@ -75,7 +81,7 @@ def _receipt_valid(record, kind):
         request = record.get("request")
         return (
             _artifact_valid(record.get("raw"))
-            and _timestamp_valid(record.get("acquired_at_utc"))
+            and valid_utc_timestamp(record.get("acquired_at_utc"))
             and record.get("download_status") == "new_acquisition"
             and record.get("source") == CAD_SOURCE
             and isinstance(record.get("api_version"), str)
@@ -92,7 +98,7 @@ def _receipt_valid(record, kind):
     return (
         _artifact_valid(record.get("csv"))
         and _artifact_valid(record.get("raw"))
-        and _timestamp_valid(record.get("processed_at_utc"))
+        and valid_utc_timestamp(record.get("processed_at_utc"))
         and isinstance(configuration, dict)
         and all(isinstance(configuration.get(key), str) and configuration[key]
                 for key in ("expected_cad_api_version", "cad_api_version", "csv_encoding"))
@@ -108,20 +114,28 @@ def _same_bytes(left, right):
     return all(left[key] == right[key] for key in ("sha256", "size_bytes"))
 
 
-def read_receipt(path, kind, artifact):
+def read_receipt(path, kind, artifact, *, raw_validator=None):
     """Validate metadata against a byte snapshot, including interrupted writes."""
     receipt = receipt_path(path, kind)
-    artifact_key = "raw" if kind == "acquisition" else "csv"
+    artifact_key = "raw" if kind == "acquisition" or raw_validator else "csv"
     initial_status = "missing"
     for candidate in (receipt, _pending(receipt)):
         try:
-            record = json.loads(candidate.read_bytes())
+            if raw_validator:
+                with candidate.open("rb") as handle:
+                    content = handle.read(65_537)
+                if len(content) > 65_536:
+                    raise ValueError("Raw receipt exceeds size limit")
+            else:
+                content = candidate.read_bytes()
+            record = json.loads(content)
         except FileNotFoundError:
             status = "missing"
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             status = "invalid_metadata"
         else:
-            if not _receipt_valid(record, kind):
+            valid = raw_validator(record) if raw_validator else _receipt_valid(record, kind)
+            if not valid or not _artifact_valid(record.get(artifact_key)):
                 status = "invalid_metadata"
             elif not _same_bytes(record[artifact_key], artifact):
                 status = "hash_mismatch"
@@ -152,7 +166,7 @@ def artifact_writer(path):
         lock.rmdir()
 
 
-def _atomic_write(path, content):
+def atomic_write(path, content):
     temporary = None
     try:
         with NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp",
@@ -168,17 +182,20 @@ def _atomic_write(path, content):
             temporary.unlink(missing_ok=True)
 
 
-def publish_artifact(path, content, kind, metadata):
+def publish_artifact(path, content, kind, metadata, *, raw_validator=None, raw_size_limit=None):
     """Publish a staged receipt before replacing bytes; caller holds the lock."""
     receipt = receipt_path(path, kind)
     staged = _pending(receipt)
     # Preserve the only matching receipt from a prior interrupted write before
     # overwriting its staging slot.
     if staged.exists() and path.exists():
-        previous = read_receipt(path, kind, artifact_record(path, path.read_bytes()))
+        with path.open("rb") as handle:
+            old_content = handle.read(raw_size_limit + 1) if raw_size_limit is not None else handle.read()
+        previous = read_receipt(path, kind, artifact_record(path, old_content),
+                                raw_validator=raw_validator)
         recover_receipt(path, kind, previous)
-    _atomic_write(staged, json_bytes(metadata))
-    _atomic_write(path, content)
+    atomic_write(staged, json_bytes(metadata))
+    atomic_write(path, content)
     staged.replace(receipt)
 
 
