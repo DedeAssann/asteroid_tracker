@@ -799,6 +799,165 @@ expecting the complete-chain assertion to pass. A bundle containing only raw
 SBDB bodies cannot establish a v0.3.1 cache chain without its original
 receipts and normalized dataset.
 
+## v0.3.3 — Native orbital covariance
+
+```bash
+python manage.py analyze-covariance --limit 5
+python manage.py analyze-covariance --limit 5 --offline
+python manage.py analyze-covariance --limit 5 --refresh
+```
+
+The command selects the first verified enriched objects, up to 5 by
+default (maximum 50). It checks the CAD and normalized SBDB linkage and
+revalidates each object's enrichment against the raw receipt. The new
+SBDB request must match both primary designation and SPK identifier.
+The request uses `des`, `cov=vec` and `full-prec=1` with
+[SBDB API v1.3](https://ssd-api.jpl.nasa.gov/doc/sbdb.html#orbit-subsection-covariance).
+It uses the existing sequential client, 5-second connect and 10-second
+read timeouts, an elapsed-time check and a 1 MiB streamed response cap.
+
+### Native epoch and parameterization
+
+The covariance is issued at the JPL solution epoch. The response's
+default osculating elements may be at the MPC epoch. The report keeps
+both JD TDB epochs, the orbit ID and solution date, UTC acquisition time,
+and the two element sets separately. It associates the covariance with
+`orbit.covariance.elements` when supplied, or with the default elements
+when their reported epoch equals the covariance epoch by decimal
+comparison. A conflicting `cov_epoch`, inconsistent orbit identifier,
+unknown solution source or frame, or absent associated elements at
+different epochs leaves native readiness unresolved.
+
+Reconstruction accepts 1–32 unique labels and exactly N(N+1)/2 entries
+in column-major upper-triangular order. Matrix diagnostics are dimension
+agnostic within that bound. The supported native readiness basis is the
+six SBDB elements `e, q, tp, om, w, i` in the returned label order.
+The documented labels `node` and `peri` are linked to `om` and `w`.
+Per-parameter units are dimensionless, au, days and degrees as
+applicable. The nominal `tp` is a Julian date in TDB, while its
+covariance units are days. Matrix entries use products of parameter
+units. A larger matrix can be diagnosed, including models with extra
+parameters, but is marked unsupported for readiness. Their reported
+nominal values and units, when identifiable, are retained. The API
+query and receipt distinguish this vector from a full matrix or a
+square-root representation.
+
+### Numerical diagnostics and examples
+
+The mirrored covariance matrix preserves decimal strings. The
+correlation (rho_ij = C_ij / sqrt(C_ii C_jj)) uses 50-digit Decimal
+marginal scaling before the positive-variance block is converted to
+float64 for the symmetric eigenvalue calculation. The correlation
+bound tolerance is `32 * N * eps64`; eigenvalue tolerance is that
+quantity times `max(1, max(abs(eigenvalues)))`. The output retains the
+scaled spectrum, rank, condition estimate if full rank, and any small
+negative eigenvalues inside tolerance. Exact negative source variances
+are rejected. A zero variance requires an exactly zero covariance row
+and has null correlations. Singular matrices remain valid if
+positive semidefinite, with unresolved readiness for further work.
+Invalid or genuinely indefinite matrices produce no published
+correlation. Source values are preserved without clipping or repair.
+
+| Example | Analysis state |
+| --- | --- |
+| Six supported labels, identity matrix, coherent native epoch and complete receipts | `available_validated` |
+| SBDB returns a null covariance | `unavailable` |
+| Seven labels including A2 and a valid matrix | `unsupported_parameterization` |
+| Different epochs without associated solution-epoch elements | `epoch_unresolved` |
+| Scaled eigenvalue substantially below zero | `invalid_matrix` |
+| Mathematically valid result with missing upstream provenance | `incomplete_provenance` |
+
+A heatmap displays dimensionless correlations, with gray for
+unavailable cells and an explicit panel when there is no validated
+correlation. The color scale is fixed to [-1, 1]; values slightly beyond
+that interval within numerical tolerance remain unmodified in the JSON.
+A covariance describes local second moments. It cannot establish a
+globally valid probability distribution or an impact probability.
+
+### Cache and output schema
+
+Raw covariance bodies and v1 receipts are kept separately from enrichment
+under `data/raw/sbdb/covariance-vec-v1/`. The receipt records the exact
+body hash and size, effective query and sanitized URL, API/response schema,
+requested identity and verified identifiers, solution metadata, and UTC
+acquisition time. A successful refresh preserves the earlier verified
+body and receipt in `history/`. A failed refresh preserves the active pair.
+An offline miss yields `unavailable`; a corrupt pair must be restored or
+explicitly refreshed. Offline reads verify receipts and never request an
+object from JPL.
+
+The current run inventory is `outputs/covariance_analysis_summary.json`.
+It records acquisition mode, decisions, receipts and hashes of each JSON
+and PNG under `outputs/covariance/`. Output filenames are derived from
+the per-object JSON snapshot hash so changed acquisitions remain distinct.
+Identical offline runs are byte-repeatable for the same environment and
+input paths. A missing upstream receipt can limit readiness, and an
+unverified enrichment identity is never used for acquisition.
+
+Each per-object JSON has a `native_covariance` and a separate empty
+`derived_covariances` collection. The reserved derived entry schema
+(version 1) has `target_epoch_jd_tdb`, `propagated_nominal_state` (values,
+frame, parameterization and units), `transformation` (method, dynamical
+model and version), `covariance` (matrix, ordered labels and units),
+`numerical_diagnostics` and `source_covariance` (immutable raw digest,
+receipt, original epoch and ordering). This release creates no derived
+entries. A future epoch change requires dynamical uncertainty propagation
+and a future coordinate change requires its Jacobian or an equivalent
+mathematically justified transformation. Native readiness means inputs
+are verified for later investigation. CAD encounter bounds remain separate.
+
+### Google Colab validation with real covariance
+
+```python
+!git clone --branch feat/v0.3.3-orbital-covariance https://github.com/DedeAssann/asteroid_tracker.git
+%cd asteroid_tracker
+!python manage.py setup --current
+!python manage.py test --current -q
+
+import os
+os.environ["SCI_DATA_DIR"] = "/content/asteroid-v033/data"
+os.environ["SCI_OUTPUT_DIR"] = "/content/asteroid-v033/outputs"
+!python manage.py download --current
+!python manage.py run --current
+!python manage.py enrich-sbdb --current --limit 5
+!python manage.py analyze-covariance --current --limit 5
+```
+
+The acquisition cells use network access. If using a complete v0.3.1 or
+v0.3.2 archive, copy the CAD and SBDB data with receipts into
+`SCI_DATA_DIR` and the enrichment summary into `SCI_OUTPUT_DIR`, then
+start with the last command above. Keep the same configured filenames.
+
+```python
+from hashlib import sha256
+import json
+from pathlib import Path
+from IPython.display import Image, display
+
+inventory = Path(os.environ["SCI_OUTPUT_DIR"]) / "covariance_analysis_summary.json"
+online = json.loads(inventory.read_bytes())
+assert not online["dataset_errors"], online
+assert online["objects"], "Select a CAD snapshot with verified SBDB objects."
+for row in online["objects"]:
+    files = row["artifacts"]
+    for entry in files.values():
+        assert sha256(Path(entry["path"]).read_bytes()).hexdigest() == entry["sha256"]
+    report = json.loads(Path(files["json"]["path"]).read_bytes())
+    native = report["native_covariance"]
+    print(row["identity"], row["status"], row["readiness"])
+    metadata = row["covariance_acquisition"]
+    if metadata and "path" in metadata["raw"]:
+        assert sha256(Path(metadata["raw"]["path"]).read_bytes()).hexdigest() == metadata["raw"]["sha256"]
+    if native and native["matrix"] is not None:
+        print("Covariance epoch", native["epoch_jd_tdb"], "element basis", native["elements_basis"])
+        display(Image(filename=files["png"]["path"]))
+
+!python manage.py analyze-covariance --current --limit 5 --offline
+first = inventory.read_bytes()
+!python manage.py analyze-covariance --current --limit 5 --offline
+assert inventory.read_bytes() == first
+```
+
 ## Project structure
 
 ```text

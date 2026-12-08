@@ -26,10 +26,10 @@ def designation(value):
     return trimmed
 
 
-def resolve_response(requested, content, http_status=200):
+def resolve_response(requested, content, http_status=200, *, preserve_decimals=False):
     """Return the raw parsed object and an explicit resolution decision."""
     try:
-        payload = json.loads(content)
+        payload = json.loads(content, parse_float=str if preserve_decimals else None)
     except (ValueError, RecursionError) as error:
         raise SBDBError("malformed_payload") from error
     signature = payload.get("signature") if isinstance(payload, dict) else None
