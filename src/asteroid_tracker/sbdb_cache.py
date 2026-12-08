@@ -64,6 +64,42 @@ def _cached_object(path, des, validator, offline):
     return payload, decision, receipt, "cache_hit"
 
 
+def _active_path(directory, des):
+    return directory / (sha256_bytes(des.encode("utf-8")) + ".json")
+
+
+def _archive_path(path, receipt):
+    key = sha256_bytes(
+        (receipt["acquired_at_utc"] + ":" + receipt["raw"]["sha256"]).encode("utf-8"),
+    )
+    return path.parent / "history" / path.stem / (key + ".json")
+
+
+def read_cached_snapshot(directory, des, expected):
+    """Verify the exact normalized receipt against active or archived raw bytes."""
+    validator = _receipt_validator(des)
+    raw = expected.get("raw") if isinstance(expected, dict) else None
+    if not validator(expected) or not isinstance(raw, dict):
+        raise SBDBError("invalid_embedded_sbdb_receipt")
+    digest = raw.get("sha256")
+    if not isinstance(digest, str) or len(digest) != 64:
+        raise SBDBError("invalid_embedded_sbdb_digest")
+    active = _active_path(directory, des)
+    failures = {}
+    for location, path in (("active", active), ("history", _archive_path(active, expected))):
+        try:
+            payload, _, receipt, _ = _cached_object(path, des, validator, offline=True)
+        except FileNotFoundError:
+            failures[location] = "raw_missing"
+        except SBDBError as error:
+            failures[location] = error.details.get("integrity", error.reason)
+        else:
+            if receipt == expected:
+                return payload, location
+            failures[location] = "receipt_differs_from_normalized_snapshot"
+    raise SBDBError("sbdb_snapshot_unverified", locations=failures)
+
+
 def _archive_previous(path, des, validator):
     """Retain the last verified acquisition when committing a fresh snapshot."""
     try:
@@ -71,10 +107,7 @@ def _archive_previous(path, des, validator):
     except SBDBError:
         # An explicit refresh may replace a damaged cache, which is not an archive.
         return
-    key = sha256_bytes(
-        (receipt["acquired_at_utc"] + ":" + receipt["raw"]["sha256"]).encode("utf-8"),
-    )
-    archive = path.parent / "history" / path.stem / (key + ".json")
+    archive = _archive_path(path, receipt)
     with path.open("rb") as handle:
         content = handle.read(MAX_RESPONSE_BYTES + 1)
     actual = raw_without_path(artifact_record(path, content))
@@ -89,7 +122,7 @@ def get_object(directory, des, *, offline=False, refresh=False):
     """Resolve and archive one object. Failed refreshes preserve prior bytes."""
     if offline and refresh:
         raise ValueError("Offline and refresh are mutually exclusive")
-    path = directory / (sha256_bytes(des.encode("utf-8")) + ".json")
+    path = _active_path(directory, des)
     validator = _receipt_validator(des)
     # Offline reuse is read-only. Pending receipts can still verify a snapshot.
     with nullcontext() if offline else artifact_writer(path):

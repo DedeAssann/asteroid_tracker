@@ -663,6 +663,142 @@ assert offline["counts"]["cached"] == online["counts"]["successful"]
 assert normalized.read_bytes() == before
 ```
 
+## v0.3.2 — Scientific object profiles
+
+```bash
+python manage.py profile-objects --offline
+python manage.py profile-objects --offline --designation "2026 WZ4"
+```
+
+The command always runs offline. It reads `sbdb_objects.json` and the
+configured CAD CSV, then uses their existing provenance records and active
+or historical SBDB cache pairs. It writes one JSON and Markdown file per
+verified object in `outputs/object_profiles/` and an inventory with file
+hashes in `outputs/object_profiles_summary.json`. Filenames hash the
+designation and SPK identifier, including leading zeros. The inventory
+describes the current run. Files from earlier selections may still be present.
+
+Omit `--designation` for all enriched objects, up to 50. Selection is an
+exact, case-sensitive match after trimming whitespace. Up to 10,000 matched
+encounters are supported per run. Exceeding the limit yields an explicit
+error and no truncated profiles. Empty datasets produce an empty inventory.
+
+### Provenance and interpretation
+
+- `cad_snapshot.py` shares the CAD input reader with enrichment.
+  `profile_inputs.py` checks the normalized SBDB schema and exact CAD CSV
+  hash, the v0.3.1 enrichment manifest, and the CAD processing and
+  acquisition receipts. `sbdb_cache.py` resolves the exact recorded SBDB
+  snapshot from either the active cache or its history. The normalized object
+  is compared with the result of regenerating its normalization from verified
+  raw bytes. `profile_objects.py` publishes the artifacts and inventory.
+- A complete chain requires the CAD CSV, processing receipt, raw CAD bytes
+  and acquisition receipt, the v0.3.1 dataset and enrichment summary, and
+  the matching raw SBDB file and receipt. Hashes verify local relationships
+  among bytes and records. Missing CAD provenance or a missing enrichment
+  summary can produce an explicitly incomplete but otherwise valid profile.
+  A CAD/SBDB input hash mismatch or an inconsistent enrichment summary
+  rejects the input set. A missing, changed or unverifiable SBDB cache
+  entry rejects that object. The command records reasons and exits nonzero
+  on rejection. No input files or cache receipts are rewritten.
+- `object_profile.py` interprets the exact SBDB field names
+  `a`, `e`, `i`, `om`, `w`, `ma`, `q`, `ad`, `per` and `n`.
+  It keeps source values, units and reported uncertainties. `ad` is the
+  documented SBDB field for aphelion distance. Null values and availability
+  markers describe missing or invalid values. The physical entries preserve
+  source names, references and uncertainties, including H, diameter, geometric
+  albedo, rotation period and taxonomy when present.
+- The [JPL SBDB documentation](https://ssd-api.jpl.nasa.gov/doc/sbdb.html#orbit-data-section)
+  defines the heliocentric IAU76/80 ecliptic frame for the primary small-body
+  orbit section. The profile uses that frame only for recognized asteroid
+  or comet kinds with a source equinox. The epoch is JD TDB. The solution date
+  is Pacific local time as reported by SBDB, and acquisition time is UTC.
+  Observation arc, observation counts, condition code and fit metadata give
+  context about the solution. Earth MOID is a geometric minimum separation
+  between orbits. It does not describe a particular encounter or a probability.
+- Derived apsides apply when `a > 0` and `0 <= e < 1`, with length units
+  on `a` and dimensionless `e`. Use `q_calc = a * (1 - e)` and
+  `Q_calc = a * (1 + e)` with a 50-digit decimal working context.
+  Compare only to a single valid, positive JPL value in the same unit.
+  Residuals are calculated minus reported, separate from the reported
+  uncertainties. The checks use no acceptance threshold or unit conversion.
+  Duplicate source entries are preserved and do not supply a calculation input.
+  Unbound solutions receive no derived apsides or period.
+- CAD rows are matched by exact primary designation and kept in source
+  order. Each retained row includes its original ordinal, date in TDB,
+  nominal distance, 3σ distance bounds, both speeds, and any CAD orbit ID.
+  The SBDB orbit and CAD encounters may come from different solutions.
+  Markdown displays the values, checks and caveats from the JSON profile.
+
+### Synthetic example
+
+The deterministic test fixture enriches designation `001`, SPK ID
+`2000001`. Its profile keeps two CAD records (rows 1 and 3) and excludes
+row 2, which has designation `1`. The output contains checks such as:
+
+| Field | Derived (au) | Reported (au) | Residual (au) |
+| --- | --- | --- | --- |
+| `q` | 1.4 | 1.399999999999999 | 1E−15 |
+| `ad` | 2.1 | 2.1 | 0 |
+
+An independent rational calculation checks these values using
+`a = 7/4 au` and `e = 1/5`. The reported diameter in this fixture is invalid,
+so its validated value is null and the source value is retained for audit.
+
+### Google Colab validation with real data
+
+```python
+!git clone --branch feat/v0.3.2-scientific-profiles https://github.com/DedeAssann/asteroid_tracker.git
+%cd asteroid_tracker
+!python manage.py setup --current
+!python manage.py test --current -q
+
+import os
+os.environ["SCI_DATA_DIR"] = "/content/asteroid-v032/data"
+os.environ["SCI_OUTPUT_DIR"] = "/content/asteroid-v032/outputs"
+```
+
+Copy a complete v0.3.1 archive with its `raw` and `processed` directories
+into `SCI_DATA_DIR`, and `sbdb_enrichment_summary.json` into `SCI_OUTPUT_DIR`.
+Keep the original filenames, including cache receipts. Alternatively, start
+with empty directories and run these online acquisition steps:
+
+```python
+!python manage.py download --current
+!python manage.py run --current
+!python manage.py enrich-sbdb --current --limit 5
+```
+
+Then generate profiles without any network requests and verify their bytes:
+
+```python
+!python manage.py profile-objects --current --offline
+
+from hashlib import sha256
+import json
+from pathlib import Path
+from IPython.display import Markdown, display
+
+out = Path(os.environ["SCI_OUTPUT_DIR"])
+manifest = out / "object_profiles_summary.json"
+before = manifest.read_bytes()
+report = json.loads(before)
+assert not report["dataset_errors"] and not report["rejected_objects"], report
+assert report["counts"]["generated"] > 0
+assert report["counts"]["complete"] == report["counts"]["generated"]
+for entry in report["profiles"]:
+    for artifact in entry["artifacts"].values():
+        assert sha256(Path(artifact["path"]).read_bytes()).hexdigest() == artifact["sha256"]
+display(Markdown(Path(report["profiles"][0]["artifacts"]["md"]["path"]).read_text()))
+!python manage.py profile-objects --current --offline
+assert manifest.read_bytes() == before
+```
+
+For a partial archive, inspect the inventory's provenance reasons instead of
+expecting the complete-chain assertion to pass. A bundle containing only raw
+SBDB bodies cannot establish a v0.3.1 cache chain without its original
+receipts and normalized dataset.
+
 ## Project structure
 
 ```text
