@@ -41,7 +41,7 @@ def main():
     parser.add_argument(
         "command",
         choices=["setup", "test", "download", "run", "analyze", "analyze-velocity",
-                 "analyze-physical", "enrich-sbdb", "check-secrets"],
+                 "analyze-physical", "enrich-sbdb", "profile-objects", "check-secrets"],
     )
     parser.add_argument(
         "--current",
@@ -79,6 +79,7 @@ def main():
             "analyze-velocity": ["scripts/analyze_velocity.py"],
             "analyze-physical": ["scripts/analyze_physical.py"],
             "enrich-sbdb": ["scripts/enrich_sbdb.py"],
+            "profile-objects": ["scripts/profile_objects.py"],
             "check-secrets": ["scripts/check_secrets.py"],
         }[args.command]
 

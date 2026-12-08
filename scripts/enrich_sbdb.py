@@ -2,16 +2,16 @@
 
 import argparse
 from collections import Counter
-from io import BytesIO
 import platform
 
 import pandas as pd
 import requests
 
+from asteroid_tracker.cad_snapshot import read_cad_snapshot
 from asteroid_tracker.config import load_config
 from asteroid_tracker.paths import child_path, directories
 from asteroid_tracker.provenance import (
-    analysis_input_provenance, artifact_record, artifact_writer, atomic_write, json_bytes,
+    artifact_record, artifact_writer, atomic_write, json_bytes,
 )
 from asteroid_tracker.sbdb_cache import get_object
 from asteroid_tracker.sbdb_identity import API_VERSION, SBDBError, designation
@@ -19,7 +19,6 @@ from asteroid_tracker.sbdb_normalization import normalize_object
 
 SCHEMA_VERSION = 1
 MAX_OBJECTS = 50
-MAX_CSV_BYTES = 32 * 1024 * 1024
 MAX_DESIGNATION_LENGTH = 128
 
 
@@ -47,29 +46,13 @@ def select_objects(frame, limit):
     }
 
 
-def _cad_input(config, data_dir):
-    filename = config.get("pipeline", {}).get("processed_csv", "cad_close_approaches.csv")
-    path = child_path(data_dir / "processed", filename)
-    with path.open("rb") as handle:
-        content = handle.read(MAX_CSV_BYTES + 1)
-    if len(content) > MAX_CSV_BYTES:
-        raise ValueError(f"CAD CSV exceeds the {MAX_CSV_BYTES}-byte limit")
-    try:
-        frame = pd.read_csv(BytesIO(content), dtype=str, keep_default_na=False)
-    except pd.errors.EmptyDataError:
-        frame = pd.DataFrame()
-    return frame, analysis_input_provenance(
-        path, content, frame, "1-based data record excluding header",
-    )
-
-
 def enrich(config, *, limit=5, offline=False, refresh=False):
     if type(limit) is not int or not 1 <= limit <= MAX_OBJECTS:
         raise ValueError(f"Limit must be an integer from 1 to {MAX_OBJECTS}")
     if offline and refresh:
         raise ValueError("Offline and refresh are mutually exclusive")
     data_dir, output_dir = directories(config)
-    frame, input_provenance = _cad_input(config, data_dir)
+    frame, input_provenance = read_cad_snapshot(config, data_dir)
     selected, selection_stats = select_objects(frame, limit)
     cache = child_path(data_dir / "raw", "sbdb")
     normalized_path = child_path(data_dir / "processed", "sbdb_objects.json")
