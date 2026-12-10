@@ -2,7 +2,7 @@
 
 Portable scientific Python project for exploring **near-Earth object (NEO) close approaches** using official NASA/JPL SSD/CNEOS data.
 
-## Current milestone — v0.2.2 close-approach kinematics
+## Current milestone — v0.4.1 Horizons Cartesian state vectors
 
 The first version intentionally focuses on a small, reproducible pipeline:
 
@@ -958,6 +958,116 @@ first = inventory.read_bytes()
 assert inventory.read_bytes() == first
 ```
 
+## JPL Horizons Cartesian state vectors (v0.4.1)
+
+This increment adds a deliberately bounded, reproducible orbital-state layer.
+Only objects whose CAD selection, SBDB response and normalized SBDB identity are
+verified are eligible. The verified SBDB SPK identifier is sent to Horizons as
+`COMMAND='DES=<spkid>;'`; the returned target description must also contain the
+exact requested designation. Ambiguous, absent and mismatched targets fail.
+
+```bash
+python manage.py fetch-vectors --designation "2026 QQ8" \
+  --start "2026-01-01 00:00:00" --stop "2026-01-08 00:00:00" --step "1 d"
+python manage.py fetch-vectors --designation "2026 QQ8" --offline
+python manage.py fetch-vectors --designation "2026 QQ8" --refresh
+```
+
+Calendar inputs are interpreted explicitly as **TDB**, never UTC or TT.
+`JD2461041.5` syntax is also supported, but calendar and Julian inputs cannot be
+mixed. Time zones, reversed intervals, spans over 366 days and requests estimated
+above 1,000 points are rejected. Defaults are the fixed TDB interval
+2026-01-01 through 2026-01-08 with one-day sampling; no relative date is used.
+
+### Exact request and architecture
+
+The official endpoint is `https://ssd.jpl.nasa.gov/api/horizons.api`. Every
+scientifically effective option is sent explicitly:
+
+```text
+format=json                 OBJ_DATA='YES'          MAKE_EPHEM='YES'
+EPHEM_TYPE='VECTORS'        COMMAND='DES=<spkid>;' CENTER='500@10'
+START_TIME='<TDB input>'    STOP_TIME='<TDB input>' STEP_SIZE='<step>'
+TIME_TYPE='TDB'             REF_PLANE='ECLIPTIC'   REF_SYSTEM='ICRF'
+OUT_UNITS='KM-S'            VEC_CORR='NONE'         VEC_TABLE='2'
+VEC_LABELS='YES'            VEC_DELTA_T='NO'        CSV_FORMAT='NO'
+CAL_TYPE='GREGORIAN'        TIME_DIGITS='FRACSEC'
+```
+
+`VEC_TABLE=2` supplies all six Cartesian components. `VEC_CORR=NONE` means the
+states are geometric, with no light-time or apparent correction. The JSON is
+only an envelope: exact response bytes are retained and the textual result is
+parsed strictly between one `$$SOE`/`$$EOE` pair. Returned headers must confirm
+Sun (10), KM-S, geometric Cartesian states, Ecliptic of J2000.0, table 2 and TDB.
+Source decimal strings are retained rather than rounded through binary floats.
+
+Network validation, request/time validation, response parsing, normalization,
+provenance/cache publication, diagnostic mathematics and CLI orchestration are
+separate modules. The Horizons namespace is
+`data/raw/horizons/vectors-v1/`; its query-aware key includes identity, interval,
+step, center, frame/plane, units, corrections, table and every other effective
+option. A verified cache hit is re-parsed. Refresh first archives the prior
+verified raw bytes and receipt under `history/`; CAD, SBDB and covariance caches
+are never touched. Offline mode cannot make a network request.
+
+Successful runs create immutable hash-named files plus an inventory:
+
+```text
+data/raw/horizons/vectors-v1/<configuration-sha256>.json
+outputs/horizons/vectors-<dataset-sha256>.json
+outputs/horizons/vectors-<dataset-sha256>.csv
+outputs/horizons_vectors_summary.json
+```
+
+JSON rows contain designation/SPK ID, JD TDB, optional calendar TDB, unrounded
+X/Y/Z in km and VX/VY/VZ in km/s, center, frame/plane and correction metadata.
+CSV columns additionally expose `radius_km`, `speed_km_s`, the three components
+and magnitude of `h = r × v`, and the specific two-body energy. The latter uses
+the JPL DE440 solar parameter
+`mu_sun = 132712440041.279419 km^3 s^-2`, recorded with its source. It is only a
+Sun-centered two-body diagnostic applied to Horizons states.
+
+### Scientific limits
+
+- Verified target identity does not establish that the SBDB enrichment and
+  Horizons response use identical orbit solutions; available Horizons solution
+  text is retained and the cross-service equivalence remains explicitly unknown.
+- Nominal vectors contain no orbital covariance and are not uncertainty
+  propagation, impact probabilities or hazard rankings.
+- A table of Horizons states is not an independent numerical propagator.
+- Variations in the two-body energy do not demonstrate an error in the full,
+  perturbed JPL trajectory. No precision threshold is invented.
+
+### Synthetic and Google Colab validation
+
+`tests/test_horizons.py` uses fixed byte fixtures and never needs Horizons. It
+tests encoded semicolons, identity failures, strict TDB/JD parsing, malformed
+tables, frame/units, exact numeric extraction, independent physical examples,
+configuration-aware cache keys, refresh history, hashes, byte repeatability and
+network-blocked offline use.
+
+For a real-data Colab check, first generate verified CAD/SBDB inputs, then fetch:
+
+```python
+!git clone https://github.com/DedeAssann/asteroid_tracker.git
+%cd asteroid_tracker
+!python manage.py setup --current
+!python manage.py test --current -q
+!python manage.py download --current
+!python manage.py run --current
+!python manage.py enrich-sbdb --current --limit 5
+
+# Replace with an exact designation listed in outputs/sbdb_enrichment_summary.json.
+!python manage.py fetch-vectors --current --designation "2026 QQ8" \
+    --start "2026-01-01 00:00:00" --stop "2026-01-03 00:00:00" --step "12 h"
+!python manage.py fetch-vectors --current --designation "2026 QQ8" \
+    --start "2026-01-01 00:00:00" --stop "2026-01-03 00:00:00" --step "12 h" --offline
+```
+
+The first fetch uses network access; the second verifies and reuses the exact
+cached bytes. Synthetic parser examples are available directly with
+`python -m pytest -q tests/test_horizons.py`.
+
 ## Project structure
 
 ```text
@@ -1037,4 +1147,4 @@ The project intentionally performs one request at a time and caches the raw resp
 
 ## Status
 
-**v0.1 ingestion plus v0.2 closest-approach analysis and v0.2.2 kinematics.**
+**v0.4.1 reproducible JPL Horizons Cartesian state-vector acquisition.**
