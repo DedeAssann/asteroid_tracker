@@ -13,15 +13,17 @@ ENDPOINT = "https://ssd-api.jpl.nasa.gov/sbdb.api"
 MAX_RESPONSE_BYTES = 1_048_576
 
 
-def query_for(des):
+def query_for(des, *, covariance=False):
+    if covariance:
+        return {"des": des, "cov": "vec", "full-prec": "1"}
     return {"des": des, "phys-par": "1", "full-prec": "1"}
 
 
-def request_metadata(url):
-    """Record the actual prepared URL, allowing only the three SBDB inputs."""
+def request_metadata(url, *, covariance=False):
+    """Record the actual prepared URL, allowing only the inputs for the selected query."""
     parts = urlsplit(url)
     pairs = [(key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True)
-             if key in query_for("")]
+             if key in query_for("", covariance=covariance)]
     endpoint = urlunsplit((parts.scheme, parts.netloc.rsplit("@", 1)[-1], parts.path, "", ""))
     return {
         "endpoint": endpoint,
@@ -30,12 +32,12 @@ def request_metadata(url):
     }
 
 
-def request_object(des):
+def request_object(des, *, covariance=False):
     """Return exact decoded HTTP body bytes, HTTP status, and request metadata."""
     deadline = monotonic() + 30
     try:
         with requests.get(
-            ENDPOINT, params=query_for(des), timeout=(5, 10), stream=True,
+            ENDPOINT, params=query_for(des, covariance=covariance), timeout=(5, 10), stream=True,
             allow_redirects=False, headers={"User-Agent": DEFAULT_USER_AGENT},
         ) as response:
             status = response.status_code
@@ -48,6 +50,7 @@ def request_object(des):
                 if len(content) + len(chunk) > MAX_RESPONSE_BYTES:
                     raise SBDBError("response_too_large")
                 content.extend(chunk)
-            return bytes(content), status, request_metadata(response.request.url), utc_timestamp()
+            metadata = request_metadata(response.request.url, covariance=covariance)
+            return bytes(content), status, metadata, utc_timestamp()
     except requests.RequestException as error:
         raise SBDBError("network_failure", exception=type(error).__name__) from error
