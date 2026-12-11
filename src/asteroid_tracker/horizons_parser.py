@@ -92,8 +92,14 @@ def parse_response(content, requested_designation, requested_spkid):
 
     target_text, target_source = _clean_target(_line_value(before, "Target body name"))
     center_text, center_source = _clean_target(_line_value(before, "Center body name"))
-    if not _designation_matches(requested_designation, target_text):
+    if requested_spkid is None:
+        if requested_designation != "Earth" or target_text != "Earth (399)":
+            raise HorizonsError("earth_geocenter_mismatch", resolved_target=target_text)
+    elif not _designation_matches(requested_designation, target_text):
         raise HorizonsError("target_identity_mismatch", resolved_target=target_text)
+    if re.search(r"(?m)^Center-site name\s*:", before):
+        if _line_value(before, "Center-site name") != "BODY CENTER":
+            raise HorizonsError("center_site_mismatch")
     if center_text != "Sun (10)":
         raise HorizonsError("center_mismatch", returned=center_text)
     if _line_value(before, "Output units") != "KM-S":
@@ -134,12 +140,18 @@ def parse_response(content, requested_designation, requested_spkid):
         })
 
     solution = _solution_information(before)
-    identity = {
-        "requested_designation": requested_designation, "requested_sbdb_spkid": requested_spkid,
-        "horizons_command": f"DES={requested_spkid};", "horizons_resolved_target": target_text,
-        "horizons_target_source": target_source,
-        "verification": "unique_spkid_query_and_exact_designation_in_resolved_target",
-    }
+    if requested_spkid is None:
+        identity = {
+            "horizons_command": "399", "horizons_resolved_target": target_text,
+            "horizons_target_source": target_source, "verification": "exact_earth_geocenter_399",
+        }
+    else:
+        identity = {
+            "requested_designation": requested_designation, "requested_sbdb_spkid": requested_spkid,
+            "horizons_command": f"DES={requested_spkid};", "horizons_resolved_target": target_text,
+            "horizons_target_source": target_source,
+            "verification": "unique_spkid_query_and_exact_designation_in_resolved_target",
+        }
     return {
         "api_signature": {"source": signature["source"], "version": signature["version"]},
         "identity": identity, "orbit_solution_information": solution,

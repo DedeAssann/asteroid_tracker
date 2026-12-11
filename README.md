@@ -1110,6 +1110,123 @@ asteroid_tracker/
 └── requirements.txt
 ```
 
+## v0.4.2 — Earth-relative trajectories
+
+Use an exact enriched designation and a TDB interval around its CAD encounter.
+For example, with the corresponding archive installed, a syntax example is
+
+```bash
+python manage.py analyze-trajectory --current --designation "2026 XT4" --start "2026-12-01" --stop "2026-12-03" --step "10 m"
+```
+
+This example window does not assert an encounter. The Colab example below
+selects a real window. The same config, SCI_DATA_DIR and SCI_OUTPUT_DIR
+overrides as fetch-vectors apply. Default mode reuses verified cache entries.
+Use --refresh to reacquire both sequentially with history, or --offline to
+require both cached responses. A refresh is independent per target.
+
+### Synchronization and interpretation
+
+The [Horizons API](https://ssd-api.jpl.nasa.gov/doc/horizons.html) requests
+retain the entire v0.4.1 configuration. Only COMMAND changes between the
+verified small-body DES=<SPK ID>; and major body 399. Earth must resolve to
+Earth (399). Both parsers require Sun (10), ecliptic J2000, geometric
+position and velocity in km and km/s and TDB epochs. ICRF is established
+by the verified request and compatible returned frame label. A reported
+center site must be BODY CENTER. Each time series must contain every
+requested step through the last step at or before stop (maximum 1000).
+Paired decimal JD values and calendar labels must agree exactly. Against
+the theoretical grid alone we allow 0.000000001 day for printed JD
+precision. This is a format check, never a physical error threshold.
+
+The JSON and CSV store decimal text. At each sample subtract Earth's
+heliocentric position and velocity from the asteroid's using 40 significant
+digits for arithmetic. Source precision and solution accuracy remain
+limited. The schema contains jd_tdb, calendar_tdb, rx_km, ry_km, rz_km,
+rvx_km_s, rvy_km_s, rvz_km_s, distance_km, distance_au, distance_ld,
+relative_speed_km_s, radial_speed_km_s and g_km2_s. Distances and speeds
+are Euclidean norms. One au is 149597870.7 km and one fixed LD is 384400 km.
+The scalar g = r·v is half the derivative of squared range. Radial speed
+is g/d, null (blank CSV) at zero distance.
+
+The earliest tied grid minimum is displayed with all tied zero-based
+indices. Any boundary tie makes the result window limited. Strict interior
+minima and adjacent negative-to-positive g intervals are listed separately.
+Flat minima cannot give a unique match. Lines between plotted points guide
+the eye. Refinement is unavailable in this version. Rerun a smaller window
+at a finer step to obtain additional real samples with their own receipts.
+No interpolation, propagation or probability is implied.
+
+Only exact CAD designations and explicit Earth rows qualify. For omitted
+bodies both the verified initial and final CAD queries must uniquely specify
+body=Earth. A CAD JD must fall strictly between an interior minimum's two
+neighbors with approaching then receding motion. Only mutually unique
+matches receive sampled-minus-CAD differences. Out-of-window events and
+ambiguous associations retain reasons. CAD dist_min and dist_max remain
+source-only 3-sigma bounds. Sampling and different orbit solutions can both
+contribute to differences. Solution equivalence is unverified.
+
+### Colab validation with a CAD-centered window
+
+In a fresh runtime run these setup commands once.
+
+```python
+!git clone -b feat/v0.4.2-relative-trajectories https://github.com/DedeAssann/asteroid_tracker.git
+%cd asteroid_tracker
+!python manage.py setup --current
+!python manage.py test --current -q
+!python manage.py download --current
+!python manage.py run --current
+!python manage.py enrich-sbdb --current --limit 5
+```
+
+The default acquisition is Earth-specific. Select an enriched CAD row,
+center on its nearest TDB noon or midnight and sample ±24 hours in ten-minute
+steps. Use a fresh checkout to avoid unrelated cached data.
+
+```python
+import csv, hashlib, json, subprocess, sys
+from decimal import Decimal
+from pathlib import Path
+
+data = Path("data/processed")
+objects = json.loads((data / "sbdb_objects.json").read_bytes())["objects"]
+verified = {obj["identity"]["des"] for obj in objects}
+with (data / "cad_close_approaches.csv").open(newline="") as f:
+    row = next(r for r in csv.DictReader(f) if r["des"] in verified
+               and r.get("body", "") in ("", "Earth") and r.get("jd"))
+# Use a whole JD or half JD to keep both requested limits exact.
+center = round(Decimal(row["jd"]) * 2) / Decimal(2)
+cmd = [sys.executable, "manage.py", "analyze-trajectory", "--current",
+       "--designation", row["des"], "--start", f"JD{center-1}",
+       "--stop", f"JD{center+1}", "--step", "10 m"]
+def run(*options):
+    subprocess.run(cmd + list(options), check=True)
+    report = json.loads(Path("outputs/trajectory_analysis_summary.json").read_bytes())
+    assert report["sample_count"] == 289
+    for item in [*report["artifacts"].values(),
+                 *(s["receipt"]["raw"] for s in report["sources"].values())]:
+        assert hashlib.sha256(Path(item["path"]).read_bytes()).hexdigest() == item["sha256"]
+    return report
+
+online = run()
+offline = run("--offline")
+assert offline["artifacts"] == online["artifacts"]
+assert set(offline["acquisitions"].values()) == {"cache_hit"}
+result = json.loads(Path(online["artifacts"]["json"]["path"]).read_bytes())
+print(row["des"], result["sampled_minimum"], result["cad_comparison"])
+from IPython.display import Image, display
+for name in ("distance", "speed"):
+    display(Image(filename=online["artifacts"][name]["path"]))
+```
+
+Archive the summary with data/ and outputs/. The summary indexes immutable
+content-addressed JSON, CSV and PNG files in outputs/trajectories/. It
+changes on each invocation. Raw paths describe acquisition locations and
+may point to newer bytes after refresh. Locate old responses by hash in
+the vectors-v1/history tree. PNG rendering can vary across environments.
+An empty selection requires a different verified archive.
+
 ## Scientific roadmap
 
 ### v0.1 — ingestion
@@ -1147,4 +1264,4 @@ The project intentionally performs one request at a time and caches the raw resp
 
 ## Status
 
-**v0.4.1 reproducible JPL Horizons Cartesian state-vector acquisition.**
+**v0.4.2 sampled Earth-relative trajectories.**
