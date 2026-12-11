@@ -42,7 +42,7 @@ def main():
         "command",
         choices=["setup", "test", "download", "run", "analyze", "analyze-velocity",
                  "analyze-physical", "enrich-sbdb", "profile-objects", "analyze-covariance",
-                 "fetch-vectors", "check-secrets"],
+                 "fetch-vectors", "analyze-trajectory", "check-secrets"],
     )
     parser.add_argument(
         "--current",
@@ -83,6 +83,7 @@ def main():
             "profile-objects": ["scripts/profile_objects.py"],
             "analyze-covariance": ["scripts/analyze_covariance.py"],
             "fetch-vectors": ["scripts/fetch_vectors.py"],
+            "analyze-trajectory": ["scripts/analyze_trajectory.py"],
             "check-secrets": ["scripts/check_secrets.py"],
         }[args.command]
 

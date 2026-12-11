@@ -120,6 +120,14 @@ def effective_configuration(spkid, start=DEFAULT_START, stop=DEFAULT_STOP, step=
     }
 
 
+EARTH = {"lookup": "major_body", "command": "399"}
+
+
+def earth_configuration(configuration):
+    """Retain every grid and frame option, changing only the target."""
+    return {**configuration, "target": EARTH.copy()}
+
+
 def query_for(configuration):
     time = configuration["time_selection"]
     return {

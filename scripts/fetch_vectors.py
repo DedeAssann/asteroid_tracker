@@ -5,7 +5,7 @@ import csv
 import io
 import platform
 
-from asteroid_tracker.cad_snapshot import read_cad_snapshot
+from asteroid_tracker.horizons_inputs import verified_inputs
 from asteroid_tracker.config import load_config
 from asteroid_tracker.horizons_cache import cache_location, get_vectors
 from asteroid_tracker.horizons_diagnostics import diagnostics
@@ -14,37 +14,10 @@ from asteroid_tracker.horizons_request import (
     effective_configuration,
 )
 from asteroid_tracker.paths import child_path, directories
-from asteroid_tracker.profile_inputs import (
-    ProfileInputError, cad_raw_verification, collect_encounters, load_enrichment, verify_object,
-)
+from asteroid_tracker.profile_inputs import ProfileInputError
 from asteroid_tracker.provenance import artifact_record, artifact_writer, atomic_write, json_bytes, sha256_bytes
-from asteroid_tracker.sbdb_identity import designation
 
 IMPLEMENTATION_VERSION = "0.4.1"
-
-
-def _verified_identity(config, data_dir, output_dir, requested):
-    frame, cad = read_cad_snapshot(config, data_dir)
-    raw = cad_raw_verification(config, data_dir, cad)
-    objects, normalized, enrichment, entries = load_enrichment(
-        child_path(data_dir / "processed", "sbdb_objects.json"),
-        child_path(output_dir, "sbdb_enrichment_summary.json"), cad,
-    )
-    des = designation(requested)
-    if not des or des not in objects:
-        raise ProfileInputError("designation_not_in_verified_sbdb_enrichment", designation=requested)
-    matched = collect_encounters(frame, [des])
-    obj = objects[des]
-    _, verification = verify_object(
-        child_path(data_dir / "raw", "sbdb"), des, obj, matched[des],
-        entries[des] if entries is not None else None,
-    )
-    if raw.get("status") != "verified" or enrichment.get("status") != "verified":
-        raise ProfileInputError("incomplete_upstream_provenance", cad=raw, sbdb=enrichment)
-    return obj["identity"], {
-        "cad": cad, "cad_raw": raw, "normalized_sbdb": normalized,
-        "enrichment_summary": enrichment, "verified_sbdb_object": verification,
-    }
 
 
 def _normalized(parsed, receipt, configuration, identity, provenance):
@@ -122,7 +95,7 @@ def fetch_vectors(config, designation_value, *, start=DEFAULT_START, stop=DEFAUL
     }
     with artifact_writer(summary_path):
         try:
-            identity, provenance = _verified_identity(config, data_dir, output_dir, designation_value)
+            identity, _, provenance = verified_inputs(config, data_dir, output_dir, designation_value)
             configuration = effective_configuration(identity["spkid"], start, stop, step)
             parsed, receipt, acquisition = get_vectors(
                 child_path(data_dir / "raw", "horizons"), identity["des"], identity["spkid"],
