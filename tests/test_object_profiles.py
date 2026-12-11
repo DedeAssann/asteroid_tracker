@@ -104,6 +104,34 @@ def _profile(report):
     return json.loads(Path(report["profiles"][0]["artifacts"]["json"]["path"]).read_bytes())
 
 
+def test_horizons_vector_command_uses_verified_archive_and_writes_schemas(archive, monkeypatch):
+    from asteroid_tracker.horizons_request import ENDPOINT, query_for, request_metadata
+    from test_horizons import response_bytes
+
+    def acquire(configuration):
+        from urllib.parse import urlencode
+        request = request_metadata(ENDPOINT + "?" + urlencode(query_for(configuration)))
+        return response_bytes(), 200, request, "2026-01-01T00:00:00.000000+00:00"
+
+    monkeypatch.setattr("asteroid_tracker.horizons_cache.request_vectors", acquire)
+    report = api("fetch_vectors")["fetch_vectors"]({}, "001")
+    assert report["status"] == "successful"
+    row = report["objects"][0]
+    assert {key: row["identity"][key] for key in ("des", "spkid")} == {
+        "des": "001", "spkid": "2000001",
+    }
+    assert row["state_count"] == 1
+    dataset = json.loads(Path(row["artifacts"]["json"]["path"]).read_bytes())
+    assert dataset["identity_assessment"]["orbit_solution_equivalence"] == "not_established_across_services"
+    assert dataset["states"][0]["jd_tdb"] == "2461041.500000000"
+    header = Path(row["artifacts"]["csv"]["path"]).read_text(encoding="utf-8").splitlines()[0]
+    assert "vx_km_s" in header and "specific_two_body_energy_km2_s2" in header
+
+    offline = api("fetch_vectors")["fetch_vectors"]({}, "001", offline=True)
+    assert offline["status"] == "successful"
+    assert offline["objects"][0]["acquisition_status"] == "cache_hit"
+
+
 def test_complete_profile_and_exact_repeated_encounters(archive):
     report = api("profile_objects")["run_profiles"]({}, selected="001")
     assert report["counts"] == {"generated": 1, "rejected": 0, "complete": 1, "incomplete": 0}
