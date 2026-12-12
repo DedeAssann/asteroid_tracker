@@ -1,4 +1,4 @@
-# Orbit Explorer · v0.4.3
+# Orbit Explorer · v0.4.4
 
 ## Run the synthetic example
 
@@ -141,3 +141,86 @@ Vite targets /asteroid_tracker/. For a future approved GitHub Pages release,
 run `npm run build` then publish **only web/dist** as the Pages artifact at
 that base path over HTTPS. Review all public files first. There is no
 deployment workflow or automatic publication. No credentials are needed.
+
+## Catalogue and scientific exploration
+
+Create one verified export per asteroid and coverage window. Use the actual
+designation and TDB window available in your archive. Repeat both commands
+for each object, changing the output filename each time.
+
+```sh
+python manage.py analyze-trajectory --current --designation "2026 XT4" --start JD2461387.5 --stop JD2461389.5 --step "10 m" --offline
+python manage.py export-orbit --current --output exports/xt4.json
+```
+
+If only the CAD and SBDB files are available, first acquire the matching
+Horizons pair using the CAD-centered workflow above. In Colab, download each
+export JSON and its .sha256 sidecar. Build the catalogue locally using the
+explicit paths of the downloaded exports.
+
+```sh
+python manage.py catalogue-orbits --current exports/xt4.json exports/another-available-object.json
+cd web
+npm ci
+npm test
+npm run dev
+```
+
+The example second filename stands for a real export from your archive.
+The publisher refuses demos, bad checksums and duplicate object/coverage
+windows. It publishes only exported JSON and the manifest. Raw caches stay
+outside the served directory. Each window is fetched on demand. Selecting
+a different window loads its own synchronized Earth and asteroid samples
+and starts its own timeline at the midpoint. Windows are never joined.
+Remove the local catalogue JSON and checksum to use a legacy single export
+or the bundled demo again. Clear stale datasets from web/public/datasets
+before a release since Vite copies the entire public directory.
+
+### Catalogue schema 1
+
+| Field | Meaning |
+| --- | --- |
+| schema | Integer 1 |
+| entries | Up to 100 verified windows |
+| designation, spkid | Verified designation and SPK ID as strings |
+| first_jd_tdb, last_jd_tdb, sample_count | Coverage of the available samples |
+| path, sha256 | Relative content-addressed path and exact data digest |
+| sources | Separate Horizons source and UTC acquisition for Earth and asteroid |
+| features | Availability flags for CAD records and the SBDB profile |
+
+Vite checks catalogue.sha256 and pins that digest in the bundle. The browser
+checks each dataset before matching its identity, coverage, count,
+acquisitions and availability against the entry. Legacy schema 1 exports
+can populate the catalogue. New exports also carry optional SBDB solution
+elements with their verified raw response hash and acquisition time, plus
+the independent CAD raw hash, acquisition time and request.
+
+### Inspection and display
+
+- Open **Catalogue** in the object sidebar. Search by designation or SPK ID.
+- Open **Scientific analysis** in the inspector for distance and relative-speed
+  plots, sampled minima, associated Earth CAD events, the SBDB orbital profile
+  and a sample CSV that retains decimal strings. The plots use elapsed TDB
+  hours from the first sample. CAD jumps select the nearest existing sample
+  within coverage, choosing the earlier sample at an exact tie. A sampled
+  minimum and a CAD encounter are different results. A live orbit or
+  covariance propagation is outside the scope of these data products.
+- Open **Scene display** to toggle paths, labels, position markers, elapsed
+  segments and axis guides. Earth-centered display subtracts the Earth
+  position at each matching epoch before applying the same axis mapping
+  and scale. The inspector still reports the original heliocentric coordinates.
+  Reset view recenters on the current origin if the previous camera target is
+  outside the frame. Display controls preserve camera and playback state.
+- The demo includes one clearly labeled synthetic asteroid. The catalogue
+  browser regression uses two mocked exports with differing sample windows.
+  The tests exercise coverage boundaries and integrity failures without a
+  network dependency. Live review requires verified local JPL acquisitions.
+
+To run the optional catalogue browser regression, first run the full Python
+suite with a local pytest base directory, using
+`python manage.py test --current -q --basetemp=outputs/browser-fixtures`.
+Copy catalogue.json, catalogue.sha256 and the datasets directory from
+`outputs/browser-fixtures/test_catalogue_checks_exports_0/public` into
+web/public, rebuild and start Vite preview. From web run
+`python test/catalogue_smoke.py`. These mocked files are for testing and
+should be removed before running with an observation archive.

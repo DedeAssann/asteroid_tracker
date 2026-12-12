@@ -2,7 +2,7 @@
 
 Portable scientific Python project for exploring **near-Earth object (NEO) close approaches** using official NASA/JPL SSD/CNEOS data.
 
-## Current milestone — v0.4.3 Orbit Explorer
+## Current milestone — v0.4.4 scientific Orbit Explorer
 
 [Run the interactive 3D viewer and export verified samples](web/README.md).
 The browser uses a static dataset. The included Aster 01 example is synthetic.
@@ -1272,4 +1272,4 @@ The project intentionally performs one request at a time and caches the raw resp
 
 ## Status
 
-**v0.4.3 interactive Orbit Explorer.**
+**v0.4.4 scientific Orbit Explorer.**

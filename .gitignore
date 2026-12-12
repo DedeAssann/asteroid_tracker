@@ -55,3 +55,6 @@ Thumbs.db
 node_modules/
 /web/public/orbit.json
 /web/public/orbit.sha256
+/web/public/catalogue.json
+/web/public/datasets/
+/web/public/catalogue.sha256

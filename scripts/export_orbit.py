@@ -34,8 +34,9 @@ def export(config, destination):
 
     # Reconstruct the entire scientific JSON from independently verified inputs.
     grid = report["sources"]["asteroid"]["receipt"]["effective_configuration"]["time_selection"]
+    orbit_profile = {}
     dataset, tables = trajectory_inputs(config, report["designation"], grid["start"], grid["stop"],
-                                       grid["step"], True, False, data, output, {})
+                                       grid["step"], True, False, data, output, {}, orbit_profile=orbit_profile)
     if sha256_bytes(json_bytes(dataset)) != artifacts["json"]["sha256"]:
         raise ValueError("Offline replay differs from saved trajectory")
     for key in ("sources", "sampled_minimum", "local_minima", "negative_to_positive_g_intervals", "refinement"):
@@ -45,8 +46,10 @@ def export(config, destination):
         raise ValueError("Incorrect sample count")
 
     identity = dataset["identity"]
+    cad_acquisition = dataset["input_provenance"]["cad"]["chain"]["processing"][
+        "metadata"]["acquisition"]["metadata"]
     result = {
-        "schema": 1, "kind": "horizons", "exporter": "0.4.3",
+        "schema": 1, "kind": "horizons", "exporter": "0.4.4",
         "designation": identity["des"], "spkid": identity["spkid"],
         "center": "Sun (10)", "frame": "Ecliptic of J2000.0", "system": "ICRF",
         "corrections": "NONE", "units": "KM-S", "time": "TDB",
@@ -54,7 +57,12 @@ def export(config, destination):
         "cad_sha256": dataset["input_provenance"]["cad"]["sha256"],
         "sampled_minimum": dataset["sampled_minimum"], "cad_comparison": dataset["cad_comparison"],
         "limitations": "Nominal geometric samples only. Sampling and orbit solutions limit comparisons.",
-        "sources": {}, "samples": [],
+        "sources": {}, "samples": [], "orbital_profile": orbit_profile or None,
+        "cad_source": {
+            "sha256": dataset["input_provenance"]["cad_raw"]["raw"]["sha256"],
+            "acquired_at_utc": cad_acquisition["acquired_at_utc"],
+            "request": cad_acquisition["request"],
+        },
     }
     for body, source in dataset["sources"].items():
         receipt = source["receipt"]

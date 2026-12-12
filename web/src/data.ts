@@ -28,6 +28,31 @@ type Source = {
     vector_corrections: string;
   };
 };
+export type Encounter = {
+  source_record: number;
+  body_evidence?: string;
+  values: Partial<
+    Record<
+      "cd" | "jd" | "dist" | "dist_min" | "dist_max" | "v_rel" | "orbit_id",
+      string | null
+    >
+  >;
+};
+export type OrbitalProfile = {
+  source: { sha256: string; acquired_at_utc: string };
+  solution: {
+    orbit_id: string | null;
+    epoch: string | null;
+    frame: { system?: string; plane?: string } | null;
+    elements: Record<
+      string,
+      {
+        meaning: string;
+        source_entries: { value?: string | null; units?: string | null }[];
+      }
+    >;
+  };
+};
 export type Dataset = {
   kind: "synthetic" | "horizons";
   designation: string;
@@ -37,6 +62,14 @@ export type Dataset = {
   limitations: string;
   trajectory_sha256?: string;
   cad_sha256?: string;
+  cad_source?: { sha256: string; acquired_at_utc: string };
+  cad_comparison?: { events: Encounter[] };
+  sampled_minimum?: {
+    sample_index: number;
+    jd_tdb: string;
+    at_boundary: boolean;
+  };
+  orbital_profile?: OrbitalProfile | null;
 };
 const expected = {
   center: "Sun (10)",
@@ -153,11 +186,56 @@ export function validate(value: unknown, demo: boolean): Dataset {
       "Invalid relative state",
     );
   }
+  if (d.sampled_minimum) {
+    const minimum = d.sampled_minimum;
+    check(
+      Number.isInteger(minimum.sample_index) &&
+        d.samples[minimum.sample_index]?.jd_tdb === minimum.jd_tdb,
+      "Invalid sampled minimum",
+    );
+  }
+  if (d.cad_comparison) {
+    check(
+      Array.isArray(d.cad_comparison.events) &&
+        d.cad_comparison.events.every(
+          (event) =>
+            Number.isInteger(event.source_record) &&
+            event.values &&
+            Object.values(event.values).every(
+              (value) => value === null || typeof value === "string",
+            ),
+        ),
+      "Invalid CAD comparison",
+    );
+  }
+  if (d.orbital_profile) {
+    check(
+      hash(d.orbital_profile.source?.sha256) &&
+        Number.isFinite(Date.parse(d.orbital_profile.source.acquired_at_utc)) &&
+        d.orbital_profile.solution?.elements &&
+        Object.values(d.orbital_profile.solution.elements).every(
+          (element) =>
+            typeof element.meaning === "string" &&
+            Array.isArray(element.source_entries) &&
+            element.source_entries.every(
+              (entry) =>
+                entry &&
+                (entry.value == null || typeof entry.value === "string") &&
+                (entry.units == null || typeof entry.units === "string"),
+            ),
+        ),
+      "Invalid SBDB orbital profile",
+    );
+  }
   return d;
 }
 
-export async function load(url: string, digest: string, demo: boolean) {
-  const response = await fetch(url);
+export async function loadJSON(
+  url: string,
+  digest: string,
+  signal?: AbortSignal,
+) {
+  const response = await fetch(url, { signal });
   check(response.ok, "Dataset unavailable");
   const bytes = await response.arrayBuffer();
   check(bytes.byteLength, "Empty dataset");
@@ -168,14 +246,37 @@ export async function load(url: string, digest: string, demo: boolean) {
     (x) => x.toString(16).padStart(2, "0"),
   ).join("");
   check(actual === digest, "Corrupted dataset · SHA-256 mismatch");
-  return validate(JSON.parse(new TextDecoder().decode(bytes)), demo);
+  return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+}
+export async function load(
+  url: string,
+  digest: string,
+  demo: boolean,
+  signal?: AbortSignal,
+) {
+  return validate(await loadJSON(url, digest, signal), demo);
 }
 
 export function step(index: number, delta: number, last: number) {
   return Math.max(0, Math.min(last, index + delta));
 }
-export function position(s: Sample, body: Body): [number, number, number] {
-  if (body === "sun") return [0, 0, 0];
-  const [x, y, z] = s[body].map((v) => Number(v) / 149597870.7);
-  return [x, z, -y];
+export type ViewOrigin = "sun" | "earth";
+export type SceneDisplay = {
+  trajectories: boolean;
+  labels: boolean;
+  markers: boolean;
+  elapsed: boolean;
+  guides: boolean;
+};
+export function position(
+  s: Sample,
+  body: Body,
+  origin: ViewOrigin = "sun",
+): [number, number, number] {
+  const values = body === "sun" ? [0, 0, 0] : s[body].map(Number);
+  const [x, y, z] = values.map(
+    (value, i) =>
+      (value - (origin === "earth" ? Number(s.earth[i]) : 0)) / 149597870.7,
+  );
+  return [x, z, y === 0 ? 0 : -y];
 }

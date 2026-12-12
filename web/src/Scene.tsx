@@ -2,7 +2,13 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
 import * as T from "three";
-import { position, type Body, type Dataset } from "./data";
+import {
+  position,
+  type Body,
+  type Dataset,
+  type ViewOrigin,
+  type SceneDisplay,
+} from "./data";
 
 export type Focus = { body: Body | "reset" };
 type Props = {
@@ -12,6 +18,8 @@ type Props = {
   select: (b: Body) => void;
   focus: Focus;
   lost: () => void;
+  origin: ViewOrigin;
+  display: SceneDisplay;
 };
 const colors = { earth: "#49dfff", asteroid: "#c690ff", sun: "#ffcf82" };
 const vertexShader = `
@@ -113,20 +121,26 @@ function Trail({
   data,
   index,
   body,
+  viewOrigin,
+  elapsed,
 }: {
   data: Dataset;
   index: number;
   body: "earth" | "asteroid";
+  viewOrigin: ViewOrigin;
+  elapsed: boolean;
 }) {
   // Offset vertices around the first sample before GPU Float32 upload.
   const origin = useMemo(
-    () => new T.Vector3(...position(data.samples[0], body)),
-    [data, body],
+    () => new T.Vector3(...position(data.samples[0], body, viewOrigin)),
+    [data, body, viewOrigin],
   );
   const pts = useMemo(
     () =>
-      data.samples.map((s) => new T.Vector3(...position(s, body)).sub(origin)),
-    [data, body, origin],
+      data.samples.map((s) =>
+        new T.Vector3(...position(s, body, viewOrigin)).sub(origin),
+      ),
+    [data, body, origin, viewOrigin],
   );
   if (pts.length < 2) return null;
   return (
@@ -143,7 +157,7 @@ function Trail({
           blending={T.AdditiveBlending}
         />
       ))}
-      {index > 0 && (
+      {elapsed && index > 0 && (
         <Line
           points={pts.slice(0, index + 1)}
           color={colors[body]}
@@ -163,6 +177,8 @@ function World({
   focus,
   lost,
   labels,
+  origin,
+  display,
 }: Props & {
   labels: React.RefObject<Partial<Record<Body, HTMLDivElement | null>>>;
 }) {
@@ -181,7 +197,7 @@ function World({
     [data],
   );
   const sample = data.samples[index];
-  const point = (b: Body) => new T.Vector3(...position(sample, b));
+  const point = (b: Body) => new T.Vector3(...position(sample, b, origin));
   const separation = point("earth").distanceTo(point("asteroid"));
   useLayoutEffect(() => {
     const el = gl.domElement;
@@ -192,7 +208,7 @@ function World({
   useLayoutEffect(() => {
     const controls = control.current!;
     const reset = focus.body === "reset";
-    const center = point(focus.body === "reset" ? "sun" : focus.body);
+    const center = point(focus.body === "reset" ? origin : focus.body);
     const direction = reset
       ? new T.Vector3(0, 0.52, 1)
       : camera.position.clone().sub(controls.target);
@@ -214,7 +230,11 @@ function World({
       const el = labels.current[body];
       if (!el) continue;
       const v = point(body).project(camera);
-      el.hidden = Math.abs(v.z) > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1;
+      el.hidden =
+        !display.labels ||
+        Math.abs(v.z) > 1 ||
+        Math.abs(v.x) > 1 ||
+        Math.abs(v.y) > 1;
       el.style.left = (1 + v.x) * 50 + "%";
       el.style.top = (1 - v.y) * 50 + "%";
     }
@@ -230,64 +250,84 @@ function World({
         maxDistance={radius * 15}
       />
       <Field />
-      <pointLight position={[0, 0, 0]} intensity={3} decay={0} />
+      {display.guides && <axesHelper args={[0.4 * radius]} />}
+      <pointLight position={point("sun")} intensity={3} decay={0} />
       <ambientLight intensity={0.44} />
-      <Trail data={data} body="earth" index={index} />
-      <Trail data={data} body="asteroid" index={index} />
-      {(["sun", "earth", "asteroid"] as const).map((body) => {
-        const sun = body === "sun",
-          rock = body === "asteroid";
-        const scale = sun
-          ? 0.076 * radius
-          : Math.min(
-              radius * (rock ? 0.035 : 0.072),
-              separation * 0.16 || 0.000001,
-            );
+      {display.trajectories && (
+        <>
+          {origin === "sun" && (
+            <Trail
+              data={data}
+              body="earth"
+              index={index}
+              viewOrigin={origin}
+              elapsed={display.elapsed}
+            />
+          )}
+          <Trail
+            data={data}
+            body="asteroid"
+            index={index}
+            viewOrigin={origin}
+            elapsed={display.elapsed}
+          />
+        </>
+      )}
+      {display.markers &&
+        (["sun", "earth", "asteroid"] as const).map((body) => {
+          const sun = body === "sun",
+            rock = body === "asteroid";
+          const scale = sun
+            ? 0.076 * radius
+            : Math.min(
+                radius * (rock ? 0.035 : 0.072),
+                separation * 0.16 || 0.000001,
+              );
 
-        return (
-          <group
-            key={body}
-            position={point(body)}
-            onClick={(e) => {
-              e.stopPropagation();
-              select(body);
-            }}
-          >
-            <sprite scale={scale * (sun ? 13 : 7)} raycast={() => null}>
-              <spriteMaterial
-                map={texture}
-                color={colors[body]}
-                transparent
-                opacity={sun ? 0.96 : 0.63}
-                blending={T.AdditiveBlending}
-                depthWrite={false}
-              />
-            </sprite>
-            {rock ? (
-              <mesh
-                scale={[scale * 1.24, scale * 0.86, scale]}
-                rotation={[0.4, 0.4, 0.6]}
-              >
-                <icosahedronGeometry args={[1, 1]} />
-                <meshStandardMaterial
-                  flatShading
-                  color="#b6a4cc"
-                  emissive="#362549"
+          return (
+            <group
+              key={body}
+              position={point(body)}
+              onClick={(e) => {
+                e.stopPropagation();
+                select(body);
+              }}
+            >
+              <sprite scale={scale * (sun ? 13 : 7)} raycast={() => null}>
+                <spriteMaterial
+                  map={texture}
+                  color={colors[body]}
+                  transparent
+                  opacity={sun ? 0.96 : 0.63}
+                  blending={T.AdditiveBlending}
+                  depthWrite={false}
                 />
-              </mesh>
-            ) : (
-              <mesh scale={scale}>
-                <sphereGeometry args={[1, 56, 40]} />
-                <shaderMaterial
-                  uniforms={{ sun: { value: sun ? 1 : 0 } }}
-                  vertexShader={vertexShader}
-                  fragmentShader={fragmentShader}
-                />
-              </mesh>
-            )}
-          </group>
-        );
-      })}
+              </sprite>
+              {rock ? (
+                <mesh
+                  scale={[scale * 1.24, scale * 0.86, scale]}
+                  rotation={[0.4, 0.4, 0.6]}
+                >
+                  <icosahedronGeometry args={[1, 1]} />
+                  <meshStandardMaterial
+                    flatShading
+                    color="#b6a4cc"
+                    emissive="#362549"
+                  />
+                </mesh>
+              ) : (
+                <mesh scale={scale}>
+                  <sphereGeometry args={[1, 56, 40]} />
+                  <shaderMaterial
+                    uniforms={{ sun: { value: sun ? 1 : 0 } }}
+                    vertexShader={vertexShader}
+                    fragmentShader={fragmentShader}
+                  />
+                </mesh>
+              )}
+            </group>
+          );
+        })}
     </>
   );
 }

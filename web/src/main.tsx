@@ -9,7 +9,17 @@ import {
   type CSSProperties,
 } from "react";
 import { createRoot } from "react-dom/client";
-import { load, step, type Body, type Dataset } from "./data";
+import {
+  load,
+  loadJSON,
+  step,
+  type Body,
+  type Dataset,
+  type SceneDisplay,
+  type ViewOrigin,
+} from "./data";
+import { catalogue, loadEntry, search, type Entry } from "./catalogue";
+import { Analysis } from "./Analysis";
 import type { Focus } from "./Scene";
 import "./style.css";
 
@@ -70,7 +80,61 @@ const format = (s: string, d = 2) =>
   });
 const bodies = ["sun", "earth", "asteroid"] as const;
 
-function Explorer({ d }: { d: Dataset }) {
+type CatalogueProps = {
+  entries: Entry[];
+  active: Entry | undefined;
+  choose: (entry: Entry) => void;
+};
+
+function CataloguePicker({ entries, active, choose }: CatalogueProps) {
+  const [query, setQuery] = useState("");
+  const matches = search(entries, query);
+  return (
+    <div className="catalogue-picker">
+      <label htmlFor="catalogue-search">Search designation or SPK ID</label>
+      <input
+        id="catalogue-search"
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      {matches.length ? (
+        <ul>
+          {matches.map((entry) => (
+            <li key={entry.sha256}>
+              <button
+                onClick={() => choose(entry)}
+                aria-current={entry === active ? "true" : undefined}
+              >
+                {entry.designation} · {entry.spkid}
+                <small>
+                  JD {entry.first_jd_tdb} – {entry.last_jd_tdb} TDB
+                </small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p role="status">No matching objects</p>
+      )}
+    </div>
+  );
+}
+
+const displayOptions: [keyof SceneDisplay, string][] = [
+  ["trajectories", "Trajectories"],
+  ["labels", "Labels"],
+  ["markers", "Position markers"],
+  ["elapsed", "Elapsed segments"],
+  ["guides", "Axis guides"],
+];
+
+function Explorer({
+  d,
+  entries,
+  active,
+  choose,
+}: CatalogueProps & { d: Dataset }) {
   const last = d.samples.length - 1,
     demo = d.kind === "synthetic";
   const [i, setI] = useState(Math.floor(last / 2)),
@@ -81,6 +145,15 @@ function Explorer({ d }: { d: Dataset }) {
     [objectsOpen, showObjects] = useState(innerWidth > 600),
     [timelineOpen, showTimeline] = useState(true),
     [immersive, setImmersive] = useState(false);
+  const [origin, setOrigin] = useState<ViewOrigin>("sun");
+  const [analysis, setAnalysis] = useState(false);
+  const [display, setDisplay] = useState<SceneDisplay>({
+    trajectories: true,
+    labels: true,
+    markers: true,
+    elapsed: true,
+    guides: false,
+  });
   const immersiveButton = useRef<HTMLButtonElement>(null);
   const [focus, setFocus] = useState<Focus>({ body: "reset" }),
     [failed, fail] = useState(() => {
@@ -132,6 +205,8 @@ function Explorer({ d }: { d: Dataset }) {
             <Suspense fallback={<Notice>Preparing scene…</Notice>}>
               <Scene
                 data={d}
+                origin={origin}
+                display={display}
                 index={i}
                 selected={selected}
                 select={select}
@@ -165,7 +240,7 @@ function Explorer({ d }: { d: Dataset }) {
         </svg>
         <div className="brand">
           ORBIT <b>EXPLORER</b>
-          <small>ASTEROID TRACKER / 0.4.3</small>
+          <small>ASTEROID TRACKER / 0.4.4</small>
         </div>
         <span className="badge">
           {demo ? "Synthetic demo" : "JPL Horizons"}
@@ -226,14 +301,62 @@ function Explorer({ d }: { d: Dataset }) {
             <Icon name="focus" />
             Focus selected
           </button>
+          {entries.length > 0 && (
+            <details>
+              <summary>Catalogue</summary>
+              <CataloguePicker
+                entries={entries}
+                active={active}
+                choose={choose}
+              />
+            </details>
+          )}
+          <details>
+            <summary>Scene display</summary>
+            <label className="scene-origin">
+              Viewing origin
+              <select
+                value={origin}
+                onChange={(event) =>
+                  setOrigin(event.target.value as ViewOrigin)
+                }
+              >
+                <option value="sun">Sun</option>
+                <option value="earth">Earth</option>
+              </select>
+            </label>
+            {displayOptions.map(([key, label]) => (
+              <label className="scene-option" key={key}>
+                <input
+                  type="checkbox"
+                  checked={display[key]}
+                  onChange={(event) =>
+                    setDisplay({ ...display, [key]: event.target.checked })
+                  }
+                />
+                {label}
+              </label>
+            ))}
+          </details>
         </div>
       </nav>
       <aside
         id="inspector"
-        className="glass"
+        className={analysis ? "glass expanded-inspector" : "glass"}
         hidden={immersive || !panel}
         aria-label="Scientific inspector"
       >
+        <button
+          className="glass analysis-toggle"
+          aria-expanded={analysis}
+          aria-controls="scientific-analysis"
+          onClick={() => setAnalysis(!analysis)}
+        >
+          Scientific analysis
+        </button>
+        <div id="scientific-analysis" hidden={!analysis}>
+          {analysis && <Analysis data={d} index={i} seek={seek} />}
+        </div>
         <h2 className={selected}>
           <i />
           {names[selected]}
@@ -313,7 +436,10 @@ function Explorer({ d }: { d: Dataset }) {
           <Icon name="reset" />
         </button>
       </div>
-      <small className="scale-note">Markers not to scale</small>
+      <small className="scale-note">
+        {origin === "sun" ? "Sun-centered" : "Earth-centered"} · Markers not to
+        scale
+      </small>
       <footer className="glass" hidden={immersive}>
         <div className="timeline-heading">
           <button
@@ -391,19 +517,86 @@ function Explorer({ d }: { d: Dataset }) {
   );
 }
 function App() {
-  const [d, set] = useState<Dataset>(),
-    [error, err] = useState("");
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [active, choose] = useState<Entry>();
+  const [loaded, setLoaded] = useState<{ data: Dataset; entry?: Entry }>();
+  const [failure, setFailure] = useState<{ message: string; entry?: Entry }>();
+  const base = import.meta.env.BASE_URL;
+  const hasCatalogue = __FILE__ === "catalogue.json";
+
   useEffect(() => {
-    load(import.meta.env.BASE_URL + __FILE__, __SHA__, __FILE__ === "demo.json")
-      .then(set)
-      .catch((e) =>
-        err(e instanceof SyntaxError ? "Malformed dataset" : String(e.message)),
-      );
-  }, []);
-  return d ? (
-    <Explorer d={d} />
-  ) : (
-    <Notice>{error || "Loading orbital samples…"}</Notice>
+    const controller = new AbortController();
+    const update = async () => {
+      if (hasCatalogue) {
+        const list = catalogue(
+          await loadJSON(base + __FILE__, __SHA__, controller.signal),
+        );
+        if (!controller.signal.aborted) {
+          setEntries(list);
+          choose(list[0]);
+        }
+      } else {
+        const data = await load(
+          base + __FILE__,
+          __SHA__,
+          __FILE__ === "demo.json",
+          controller.signal,
+        );
+        if (!controller.signal.aborted) setLoaded({ data });
+      }
+    };
+    update().catch((error) => {
+      if (!controller.signal.aborted) setFailure({ message: error.message });
+    });
+    return () => controller.abort();
+  }, [base, hasCatalogue]);
+
+  useEffect(() => {
+    if (!active) return;
+    const controller = new AbortController();
+    loadEntry(base, active, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setLoaded({ data, entry: active });
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted)
+          setFailure({ message: error.message, entry: active });
+      });
+    return () => controller.abort();
+  }, [active, base]);
+
+  const selectEntry = (entry: Entry) => {
+    if (entry === active) return;
+    setLoaded(undefined);
+    setFailure(undefined);
+    choose(entry);
+  };
+  if (loaded && loaded.entry === active) {
+    return (
+      <Explorer
+        key={active?.sha256 ?? __FILE__}
+        d={loaded.data}
+        entries={entries}
+        active={active}
+        choose={selectEntry}
+      />
+    );
+  }
+  return (
+    <Notice>
+      {failure?.entry === active && failure
+        ? failure.message
+        : "Loading orbital samples…"}
+      {failure && entries.length > 0 && (
+        <div className="glass catalogue-recovery">
+          <CataloguePicker
+            entries={entries}
+            active={active}
+            choose={selectEntry}
+          />
+        </div>
+      )}
+    </Notice>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
