@@ -3,8 +3,10 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
+  type CSSProperties,
 } from "react";
 import { createRoot } from "react-dom/client";
 import { load, step, type Body, type Dataset } from "./data";
@@ -21,6 +23,8 @@ const paths = {
   next: "M19 5v14M5 5l11 7-11 7z",
   play: "M7 4v16l13-8z",
   pause: "M6 5h4v14H6zM14 5h4v14h-4z",
+  immersive: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+  timeline: "M3 12h18M6 9v6m6-8v10m6-8v6",
   layers: "m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5",
 };
 function Icon({ name }: { name: keyof typeof paths }) {
@@ -73,7 +77,11 @@ function Explorer({ d }: { d: Dataset }) {
     [playing, play] = useState(false),
     [rate, speed] = useState(4);
   const [selected, select] = useState<Body>("asteroid"),
-    [panel, show] = useState(innerWidth > 820);
+    [panel, show] = useState(innerWidth > 820),
+    [objectsOpen, showObjects] = useState(innerWidth > 600),
+    [timelineOpen, showTimeline] = useState(true),
+    [immersive, setImmersive] = useState(false);
+  const immersiveButton = useRef<HTMLButtonElement>(null);
   const [focus, setFocus] = useState<Focus>({ body: "reset" }),
     [failed, fail] = useState(() => {
       const gl = document.createElement("canvas").getContext("webgl2");
@@ -95,6 +103,17 @@ function Explorer({ d }: { d: Dataset }) {
     const id = setTimeout(() => setI(step(i, 1, last)), 1000 / rate);
     return () => clearTimeout(id);
   }, [playing, rate, i, last]);
+  useEffect(() => {
+    if (!immersive) return;
+    function exit(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setImmersive(false);
+        immersiveButton.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", exit);
+    return () => window.removeEventListener("keydown", exit);
+  }, [immersive]);
   const pct = last ? (100 * i) / last : 0;
   const target = selected === "sun" ? ["0", "0", "0"] : s[selected];
   return (
@@ -127,8 +146,9 @@ function Explorer({ d }: { d: Dataset }) {
         <svg
           className="logo"
           viewBox="0 0 44 44"
-          width="40"
-          height="40"
+          width="29"
+          height="29"
+          aria-hidden
           fill="none"
           stroke="currentColor"
           strokeWidth="1.6"
@@ -151,124 +171,170 @@ function Explorer({ d }: { d: Dataset }) {
           {demo ? "Synthetic demo" : "JPL Horizons"}
         </span>
         <button
-          aria-pressed={panel}
-          onClick={() => show(!panel)}
+          className="utility glass"
+          hidden={immersive}
+          aria-expanded={panel}
+          aria-controls="inspector"
+          aria-label="Inspector"
           title="Toggle data panel"
+          onClick={() => show(!panel)}
         >
           <Icon name="info" />
-          <span>Inspector</span>
+        </button>
+        <button
+          ref={immersiveButton}
+          className="utility glass"
+          aria-pressed={immersive}
+          aria-label="Immersive mode"
+          title={
+            immersive ? "Exit immersive mode (Esc)" : "Enter immersive mode"
+          }
+          onClick={() => setImmersive(!immersive)}
+        >
+          <Icon name="immersive" />
+          {immersive && <span>Exit immersive</span>}
         </button>
       </header>
-      <nav className="glass">
-        <h3>
-          <Icon name="layers" /> Scene objects
-        </h3>
-        {bodies.map((b) => (
-          <button
-            key={b}
-            className={b}
-            onClick={() => select(b)}
-            aria-pressed={selected === b}
-          >
-            <i />
-            {names[b]}
-          </button>
-        ))}
+      <nav aria-label="Scene objects" hidden={immersive}>
         <button
-          disabled={failed}
-          className="focus"
-          onClick={() => setFocus({ body: selected })}
+          className="utility glass"
+          aria-controls="object-list"
+          aria-expanded={objectsOpen}
+          aria-label="Scene objects"
+          title="Toggle scene objects"
+          onClick={() => showObjects(!objectsOpen)}
         >
-          <Icon name="focus" />
-          Focus<span> selected</span>
+          <Icon name="layers" />
         </button>
-      </nav>
-      {panel && (
-        <aside className="glass">
-          <h3>
-            Object data{" "}
-            <button aria-label="Close inspector" onClick={() => show(false)}>
-              ×
+        <div id="object-list" className="glass" hidden={!objectsOpen}>
+          {bodies.map((b) => (
+            <button
+              key={b}
+              className={b}
+              onClick={() => select(b)}
+              aria-pressed={selected === b}
+            >
+              <i aria-hidden />
+              {names[b]}
             </button>
-          </h3>
-          <h2 className={selected}>
-            <i />
-            {names[selected]}
-          </h2>
-          <small>
-            {selected === "asteroid"
-              ? "Asteroid · SPK " + (d.spkid ?? "unassigned")
-              : selected === "earth"
-                ? "Earth geocenter · 399"
-                : "Solar center · 10"}
-          </small>
-          <section>
-            <h4>Heliocentric position · km</h4>
-            {target.map((v, k) => (
-              <div className="axis" key={k} title={v}>
-                <span>{"XYZ"[k]}</span>
-                {format(v)}
-              </div>
-            ))}
-          </section>
-          <section>
-            <h4>Earth ↔ {d.designation} · derived</h4>
-            <label>Distance</label>
-            <strong title={s.distance_km}>
-              {format(s.distance_km)} <em>km</em>
-            </strong>
-            <small>{format(s.distance_ld, 5)} LD</small>
-            <label>Relative speed</label>
-            <strong title={s.relative_speed_km_s}>
-              {format(s.relative_speed_km_s, 4)} <em>km/s</em>
-            </strong>
-          </section>
-          <details>
-            <summary>Source &amp; reference frame</summary>
-            <p>
-              {demo ? "Synthetic demo · No JPL data" : "NASA/JPL Horizons"}
-              <br />
-              Sun (10) · Ecliptic J2000.0
-              <br />
-              ICRF · Geometric · TDB
-            </p>
-            <p>
-              {d.designation} · SPK {d.spkid ?? "unassigned"}
-              <br />
-              JD {s.jd_tdb} TDB
-            </p>
-            <p>
-              Coverage · JD TDB
-              <br />
-              {d.samples[0].jd_tdb} – {d.samples[last].jd_tdb}
-            </p>
-            {!demo &&
-              Object.entries(d.sources).map(([b, v]) => (
-                <p key={b}>
-                  {b} · UTC
-                  <br />
-                  {v.acquired_at_utc}
-                  <br />
-                  SHA-256 · {v.raw.sha256}
-                </p>
-              ))}
-            <p>
-              {d.limitations} Lines connect samples only. 1 scene unit = 1 au. 1
-              LD = 384,400 km.
-            </p>
-          </details>
-        </aside>
-      )}
-      <footer>
-        <div className="guide">
-          <button disabled={failed} onClick={() => setFocus({ body: "reset" })}>
-            <Icon name="reset" />
-            Reset view
+          ))}
+          <button
+            disabled={failed}
+            className="focus"
+            onClick={() => setFocus({ body: selected })}
+          >
+            <Icon name="focus" />
+            Focus selected
           </button>
-          <span>Drag to rotate　·　Scroll to zoom　·　Right-drag to pan</span>
-          <small>Markers not to scale</small>
         </div>
-        <div className="timeline glass">
+      </nav>
+      <aside
+        id="inspector"
+        className="glass"
+        hidden={immersive || !panel}
+        aria-label="Scientific inspector"
+      >
+        <h2 className={selected}>
+          <i />
+          {names[selected]}
+        </h2>
+        <small>
+          {selected === "asteroid"
+            ? "Asteroid · SPK " + (d.spkid ?? "unassigned")
+            : selected === "earth"
+              ? "Earth geocenter · 399"
+              : "Solar center · 10"}
+        </small>
+        <section>
+          <h4>Heliocentric position · km</h4>
+          {target.map((v, k) => (
+            <div className="axis" key={k} title={v}>
+              <span>{"XYZ"[k]}</span>
+              {format(v)}
+            </div>
+          ))}
+        </section>
+        <section>
+          <h4>Earth ↔ {d.designation} · derived</h4>
+          <div className="metric-label">Distance</div>
+          <strong title={s.distance_km}>
+            {format(s.distance_km)} <em>km</em>
+          </strong>
+          <small>{format(s.distance_ld, 5)} LD</small>
+          <div className="metric-label">Relative speed</div>
+          <strong title={s.relative_speed_km_s}>
+            {format(s.relative_speed_km_s, 4)} <em>km/s</em>
+          </strong>
+        </section>
+        <details>
+          <summary>Source &amp; reference frame</summary>
+          <p>
+            {demo ? "Synthetic demo · No JPL data" : "NASA/JPL Horizons"}
+            <br />
+            Sun (10) · Ecliptic J2000.0
+            <br />
+            ICRF · Geometric · TDB
+          </p>
+          <p>
+            {d.designation} · SPK {d.spkid ?? "unassigned"}
+            <br />
+            JD {s.jd_tdb} TDB
+          </p>
+          <p>
+            Coverage · JD TDB
+            <br />
+            {d.samples[0].jd_tdb} – {d.samples[last].jd_tdb}
+          </p>
+          {!demo &&
+            Object.entries(d.sources).map(([b, v]) => (
+              <p key={b}>
+                {b} · UTC
+                <br />
+                {v.acquired_at_utc}
+                <br />
+                SHA-256 · {v.raw.sha256}
+              </p>
+            ))}
+          <p>
+            {d.limitations} Lines connect samples only. 1 scene unit = 1 au. 1
+            LD = 384,400 km. Readouts round for display. Published decimal
+            strings preserve source precision.
+          </p>
+        </details>
+      </aside>
+      <div className="view-tools" hidden={immersive}>
+        <button
+          className="utility glass"
+          aria-label="Reset view"
+          title="Reset view"
+          disabled={failed}
+          onClick={() => setFocus({ body: "reset" })}
+        >
+          <Icon name="reset" />
+        </button>
+      </div>
+      <small className="scale-note">Markers not to scale</small>
+      <footer className="glass" hidden={immersive}>
+        <div className="timeline-heading">
+          <button
+            className="utility"
+            aria-label="Timeline"
+            aria-expanded={timelineOpen}
+            aria-controls="timeline-controls"
+            title="Toggle timeline"
+            onClick={() => showTimeline(!timelineOpen)}
+          >
+            <Icon name="timeline" />
+          </button>
+          <div className="epoch">
+            <b>{s.calendar_tdb.replace("A.D. ", "")} TDB</b>
+            <small>JD {s.jd_tdb} TDB</small>
+          </div>
+          <small className="sample-count">
+            {i + 1} / {last + 1}
+          </small>
+        </div>
+        <div id="timeline-controls" className="timeline" hidden={!timelineOpen}>
           <div className="transport">
             <button
               aria-label="Previous sample"
@@ -308,32 +374,16 @@ function Explorer({ d }: { d: Dataset }) {
             </select>
           </div>
           <div className="rail">
-            <div>
-              <b>{s.calendar_tdb.replace("A.D. ", "")} TDB</b>
-              <small>
-                Sample {i + 1} / {last + 1}
-              </small>
-            </div>
             <input
               aria-label="Sample"
+              aria-valuetext={s.calendar_tdb + " TDB"}
               type="range"
               min="0"
               max={last}
               value={i}
               onChange={(e) => seek(Number(e.target.value))}
-              style={{
-                background:
-                  "linear-gradient(90deg, var(--cyan) " +
-                  pct +
-                  "%, #304056 " +
-                  pct +
-                  "%)",
-              }}
+              style={{ "--progress": pct + "%" } as CSSProperties}
             />
-            <div>
-              <small>JD {s.jd_tdb} TDB</small>
-              <small>Stops at end</small>
-            </div>
           </div>
         </div>
       </footer>
