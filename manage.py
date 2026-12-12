@@ -42,7 +42,7 @@ def main():
         "command",
         choices=["setup", "test", "download", "run", "analyze", "analyze-velocity",
                  "analyze-physical", "enrich-sbdb", "profile-objects", "analyze-covariance",
-                 "fetch-vectors", "analyze-trajectory", "export-orbit", "check-secrets"],
+                 "fetch-vectors", "analyze-trajectory", "export-orbit", "catalogue-orbits", "check-secrets"],
     )
     parser.add_argument(
         "--current",
@@ -85,6 +85,7 @@ def main():
             "fetch-vectors": ["scripts/fetch_vectors.py"],
             "analyze-trajectory": ["scripts/analyze_trajectory.py"],
             "export-orbit": ["scripts/export_orbit.py"],
+            "catalogue-orbits": ["scripts/catalogue_orbits.py"],
             "check-secrets": ["scripts/check_secrets.py"],
         }[args.command]
 
