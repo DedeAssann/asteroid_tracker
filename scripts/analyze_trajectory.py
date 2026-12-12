@@ -6,15 +6,11 @@ from decimal import DecimalException
 from io import StringIO
 
 from asteroid_tracker.config import load_config
-from asteroid_tracker.horizons_cache import get_vectors
-from asteroid_tracker.horizons_inputs import verified_inputs
-from asteroid_tracker.horizons_request import HorizonsError, earth_configuration, effective_configuration
+from asteroid_tracker.horizons_request import HorizonsError
 from asteroid_tracker.paths import child_path, directories
 from asteroid_tracker.provenance import artifact_record, artifact_writer, atomic_write, json_bytes, sha256_bytes
-from asteroid_tracker.trajectory import AU, LD, compare, earth_query, minima, synchronize
+from asteroid_tracker.trajectory_inputs import VERSION, trajectory_inputs
 from asteroid_tracker.trajectory_plotting import plots
-
-VERSION = "0.4.2"
 
 
 def artifacts(dataset, root):
@@ -48,39 +44,13 @@ def analyze(config, designation, start, stop, step, offline=False, refresh=False
               "designation": designation, "acquisitions": {}}
     with artifact_writer(manifest):
         try:
-            identity, encounters, provenance = verified_inputs(config, data, output, designation)
-            cfg = effective_configuration(identity["spkid"], start, stop, step)
-            selection = cfg["time_selection"]
-            sources, tables, hashes = {}, {}, {}
-            for name, des, spk, query in [
-                ("asteroid", identity["des"], identity["spkid"], cfg),
-                ("earth", "Earth", None, earth_configuration(cfg)),
-            ]:
-                parsed, receipt, status = get_vectors(
-                    child_path(data / "raw", "horizons"), des, spk, query,
-                    offline=offline, refresh=refresh,
-                )
-                report["acquisitions"][name] = status
-                if parsed is None:
-                    raise HorizonsError("missing_offline_cache", target=name)
-                tables[name] = parsed
-                sources[name] = {"receipt": receipt, "verified_metadata": parsed["metadata"]}
-                hashes[name] = receipt["raw"]["sha256"]
-            rows = synchronize(tables["asteroid"], tables["earth"], selection)
-            geometry = minima(rows, selection["step"])
-            request = provenance["cad"]["chain"]["processing"]["metadata"]["acquisition"]["metadata"]["request"]
-            cad = compare(encounters, earth_query(request), rows, geometry["local_minima"], hashes)
-            dataset = {
-                "schema_version": 1, "software_version": VERSION, "identity": identity,
-                "input_provenance": provenance, "sources": sources, "relative_states": rows,
-                "convention": "asteroid minus Earth center, geometric, exact paired JD TDB",
-                "decimal_precision": 40, "km_per_au": str(AU), "km_per_ld": str(LD),
-                "radial_null_reason": "undefined at zero distance",
-                "cad_comparison": cad, **geometry,
-            }
+            dataset, _ = trajectory_inputs(config, designation, start, stop, step, offline,
+                                           refresh, data, output, report["acquisitions"])
             files = artifacts(dataset, child_path(output, "trajectories"))
-            report.update(status="successful", artifacts=files, sources=sources,
-                          sample_count=len(rows), **geometry)
+            report.update(status="successful", artifacts=files, sources=dataset["sources"],
+                          sample_count=len(dataset["relative_states"]))
+            for key in ("sampled_minimum", "local_minima", "negative_to_positive_g_intervals", "refinement"):
+                report[key] = dataset[key]
         except (OSError, ValueError, DecimalException) as exc:
             report["error"] = {"reason": getattr(exc, "reason", str(exc)),
                                "details": getattr(exc, "details", {})}

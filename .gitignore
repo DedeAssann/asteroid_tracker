@@ -52,3 +52,6 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+node_modules/
+/web/public/orbit.json
+/web/public/orbit.sha256

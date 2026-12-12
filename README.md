@@ -2,7 +2,15 @@
 
 Portable scientific Python project for exploring **near-Earth object (NEO) close approaches** using official NASA/JPL SSD/CNEOS data.
 
-## Current milestone — v0.4.1 Horizons Cartesian state vectors
+## Current milestone — v0.4.3 Orbit Explorer
+
+[Run the interactive 3D viewer and export verified samples](web/README.md).
+The browser uses a static dataset. The included Aster 01 example is synthetic.
+From web/ run `npm ci` and `npm run dev` with Node 24. To use real data,
+run `python manage.py export-orbit --current` at the repository root after a
+successful v0.4.2 trajectory run, then restart Vite.
+
+## Python pipeline
 
 The first version intentionally focuses on a small, reproducible pipeline:
 
@@ -1243,7 +1251,7 @@ Other exploratory plots and rankings remain future work:
 Use the JPL SBDB API to retrieve orbital and physical information for selected objects.
 
 ### v0.4 — orbital layer
-Optional orbital elements / ephemeris integration, potentially through JPL Horizons.
+JPL Horizons acquisition, sampled Earth-relative trajectories and static 3D inspection.
 
 ### v1.0 — tracker
 Interactive interface built on top of the validated scientific pipeline.
@@ -1264,4 +1272,4 @@ The project intentionally performs one request at a time and caches the raw resp
 
 ## Status
 
-**v0.4.2 sampled Earth-relative trajectories.**
+**v0.4.3 interactive Orbit Explorer.**
