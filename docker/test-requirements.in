@@ -1,0 +1,3 @@
+# Used with pyproject.toml when refreshing the container lock.
+pytest>=8,<9
+playwright==1.62.0

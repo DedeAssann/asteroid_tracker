@@ -10,6 +10,12 @@ From web/ run `npm ci` and `npm run dev` with Node 24. To use real data,
 run `python manage.py export-orbit --current` at the repository root after a
 successful v0.4.2 trajectory run, then restart Vite.
 
+## Reproducible development environment
+
+Use the [Docker workflow](docs/containers.md) for Python 3.13, Node.js 24,
+frontend builds and headless browser tests. The [visual identity](docs/visual-identity.md)
+describes the approved Orbit Explorer design.
+
 ## Python pipeline
 
 The first version intentionally focuses on a small, reproducible pipeline:
