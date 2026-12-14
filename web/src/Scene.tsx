@@ -10,7 +10,9 @@ import {
   type SceneDisplay,
 } from "./data";
 
-export type Focus = { body: Body | "reset" };
+import { AU_KM, LD_KM, ldRing, moonPosition } from "./lunar";
+
+export type Focus = { body: Body | "reset" | "near-earth" };
 type Props = {
   data: Dataset;
   index: number;
@@ -21,7 +23,65 @@ type Props = {
   origin: ViewOrigin;
   display: SceneDisplay;
 };
-const colors = { earth: "#49dfff", asteroid: "#c690ff", sun: "#ffcf82" };
+const colors = {
+  earth: "#49dfff",
+  asteroid: "#c690ff",
+  sun: "#ffcf82",
+  moon: "#c6d9ee",
+};
+const ringPoints = ldRing();
+const sceneBodies = (data: Dataset): Body[] =>
+  data.lunar
+    ? ["sun", "earth", "asteroid", "moon"]
+    : ["sun", "earth", "asteroid"];
+
+function LunarTrail({
+  data,
+  origin,
+  showLonger,
+}: {
+  data: Dataset;
+  origin: ViewOrigin;
+  showLonger: boolean;
+}) {
+  const tracks = useMemo(
+    () => ({
+      encounter:
+        data.lunar?.samples.map((sample) => moonPosition(sample, origin)) ?? [],
+      independent:
+        origin === "earth" && showLonger
+          ? (data.lunar?.independent_arc?.samples.map((sample) =>
+              moonPosition(sample, "earth"),
+            ) ?? [])
+          : [],
+    }),
+    [data, origin, showLonger],
+  );
+  return (
+    <>
+      {tracks.independent.length > 1 && (
+        <Line
+          points={tracks.independent}
+          color={colors.moon}
+          lineWidth={1}
+          transparent
+          opacity={0.25}
+          depthWrite={false}
+        />
+      )}
+      {tracks.encounter.length > 1 && (
+        <Line
+          points={tracks.encounter}
+          color={colors.moon}
+          lineWidth={1.5}
+          transparent
+          opacity={0.78}
+          depthWrite={false}
+        />
+      )}
+    </>
+  );
+}
 const vertexShader = `
 #include <common>
 #include <logdepthbuf_pars_vertex>
@@ -197,7 +257,12 @@ function World({
     [data],
   );
   const sample = data.samples[index];
-  const point = (b: Body) => new T.Vector3(...position(sample, b, origin));
+  const point = (b: Body) =>
+    new T.Vector3(
+      ...(b === "moon"
+        ? moonPosition(data.lunar!.samples[index], origin)
+        : position(sample, b, origin)),
+    );
   const separation = point("earth").distanceTo(point("asteroid"));
   useLayoutEffect(() => {
     const el = gl.domElement;
@@ -208,16 +273,33 @@ function World({
   useLayoutEffect(() => {
     const controls = control.current!;
     const reset = focus.body === "reset";
-    const center = point(focus.body === "reset" ? origin : focus.body);
-    const direction = reset
-      ? new T.Vector3(0, 0.52, 1)
-      : camera.position.clone().sub(controls.target);
+    const nearEarth =
+      focus.body === "near-earth" || (reset && origin === "earth");
+    const center = point(
+      nearEarth || focus.body === "near-earth"
+        ? "earth"
+        : focus.body === "reset"
+          ? origin
+          : focus.body,
+    );
+    const direction =
+      reset || nearEarth
+        ? new T.Vector3(0, nearEarth ? 0.72 : 0.52, 1)
+        : camera.position.clone().sub(controls.target);
     const aspect = gl.domElement.clientWidth / gl.domElement.clientHeight;
-    const range = reset
-      ? radius * Math.max(2.81, 3.55 / aspect)
-      : focus.body === "sun"
-        ? radius * 1.6
-        : Math.max(0.00002, Math.min(radius * 1.9, separation * 4));
+    const lunarScale = data.lunar
+      ? Number(data.lunar.samples[index].earth_moon_km) / AU_KM
+      : 0;
+    const comparisonScale = Math.max(LD_KM / AU_KM, lunarScale, separation);
+    const range = nearEarth
+      ? comparisonScale * Math.max(3.2, 3.2 / aspect)
+      : focus.body === "moon"
+        ? Math.max(lunarScale, LD_KM / AU_KM) * 2.7
+        : reset
+          ? radius * Math.max(2.81, 3.55 / aspect)
+          : focus.body === "sun"
+            ? radius * 1.6
+            : Math.max(0.00002, Math.min(radius * 1.9, separation * 4));
     controls.target.copy(center);
     camera.position.copy(center).add(direction.setLength(range));
     camera.lookAt(center);
@@ -226,7 +308,7 @@ function World({
   }, [focus]);
   useFrame(() => {
     camera.updateMatrixWorld();
-    for (const body of ["sun", "earth", "asteroid"] as const) {
+    for (const body of sceneBodies(data)) {
       const el = labels.current[body];
       if (!el) continue;
       const v = point(body).project(camera);
@@ -273,16 +355,34 @@ function World({
           />
         </>
       )}
+      {display.moonPath && data.lunar && (
+        <LunarTrail data={data} origin={origin} showLonger={display.longArc} />
+      )}
+      {display.ldRing && (
+        <group position={point("earth")}>
+          <Line
+            points={ringPoints}
+            color="#86d4e4"
+            lineWidth={1}
+            transparent
+            opacity={0.42}
+            depthWrite={false}
+          />
+        </group>
+      )}
       {display.markers &&
-        (["sun", "earth", "asteroid"] as const).map((body) => {
+        sceneBodies(data).map((body) => {
           const sun = body === "sun",
             rock = body === "asteroid";
-          const scale = sun
-            ? 0.076 * radius
-            : Math.min(
-                radius * (rock ? 0.035 : 0.072),
-                separation * 0.16 || 0.000001,
-              );
+          const scale =
+            body === "moon"
+              ? (0.035 * LD_KM) / AU_KM
+              : sun
+                ? 0.076 * radius
+                : Math.min(
+                    radius * (rock ? 0.035 : 0.072),
+                    separation * 0.16 || 0.000001,
+                  );
 
           return (
             <group
@@ -318,11 +418,19 @@ function World({
               ) : (
                 <mesh scale={scale}>
                   <sphereGeometry args={[1, 56, 40]} />
-                  <shaderMaterial
-                    uniforms={{ sun: { value: sun ? 1 : 0 } }}
-                    vertexShader={vertexShader}
-                    fragmentShader={fragmentShader}
-                  />
+                  {body === "moon" ? (
+                    <meshStandardMaterial
+                      color="#c6d9ee"
+                      roughness={1}
+                      emissive="#1c2531"
+                    />
+                  ) : (
+                    <shaderMaterial
+                      uniforms={{ sun: { value: sun ? 1 : 0 } }}
+                      vertexShader={vertexShader}
+                      fragmentShader={fragmentShader}
+                    />
+                  )}
                 </mesh>
               )}
             </group>
@@ -345,7 +453,7 @@ export default function Scene(props: Props) {
       >
         <World {...props} labels={labels} />
       </Canvas>
-      {(["earth", "sun", "asteroid"] as const).map((body) => (
+      {sceneBodies(props.data).map((body) => (
         <div
           key={body}
           ref={(el) => {
@@ -364,7 +472,9 @@ export default function Scene(props: Props) {
               ? "Sun"
               : body === "earth"
                 ? "Earth"
-                : props.data.designation}
+                : body === "moon"
+                  ? "Moon"
+                  : props.data.designation}
           </div>
         </div>
       ))}

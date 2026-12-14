@@ -618,3 +618,15 @@ input::-moz-range-progress {
   stroke: var(--violet);
   stroke-width: 1.5;
 }
+
+.moon {
+  --tone: #c6d9ee;
+}
+.tag.moon {
+  transform: translate(40%, -29px);
+}
+.ring-caption {
+  display: block;
+  color: var(--cyan);
+  text-align: right;
+}
