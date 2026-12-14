@@ -43,8 +43,11 @@ jobs:
           test -f outputs/container-check
       - name: Check host access to Vite
         run: |
-          docker compose run --rm --service-ports -T -d --name orbit-vite workspace \
+          docker compose run --service-ports -T -d --name orbit-vite workspace \
             npm --prefix web run dev -- --host 0.0.0.0 --strictPort
-          trap 'docker stop orbit-vite >/dev/null' EXIT
-          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS \
-            http://127.0.0.1:5173/asteroid_tracker/ >/dev/null
+          trap 'docker rm -f orbit-vite >/dev/null' EXIT
+          if ! curl --retry 20 --retry-all-errors --retry-delay 1 --max-time 3 -fsS \
+            http://127.0.0.1:5173/asteroid_tracker/ >/dev/null; then
+            docker logs orbit-vite
+            exit 1
+          fi
