@@ -56,3 +56,49 @@ def test_fail_closed(publication, damage):
     with pytest.raises(ValueError):
         api("export_orbit")["export"]({}, path)
     assert path.read_bytes() == b"previous"
+
+
+def test_catalogue_checks_exports_and_preserves_independent_coverage(publication, tmp_path):
+    _, _, first = publication
+    api("export_orbit")["export"]({}, first)
+    first_doc = json.loads(first.read_bytes())
+    assert first_doc["cad_source"]["sha256"]
+    assert first_doc["orbital_profile"]["source"]["sha256"]
+
+    # A second deterministic fixture uses a distinct object, Earth/SBDB identity
+    # references, and a shorter grid. Neither dataset is used as a live ephemeris.
+    doc = json.loads(first.read_bytes())
+    doc.update(designation="Synthetic 002", spkid="2000002", samples=doc["samples"][1:])
+    receipt = doc["sources"]["asteroid"]
+    receipt["requested_identity"].update(designation=doc["designation"], spkid=doc["spkid"])
+    receipt["resolved_identity"]["horizons_command"] = "DES=2000002;"
+    receipt["effective_configuration"]["target"]["command"] = "DES=2000002;"
+    for source in doc["sources"].values():
+        source["effective_configuration"]["time_selection"]["estimated_maximum_points"] = 2
+    doc["sampled_minimum"]["sample_index"] -= 1
+    doc["cad_comparison"]["events"] = [
+        {"source_record": 1, "body_evidence": "cad_row",
+         "values": {"jd": "2461043.4", "cd": "Mock encounter", "dist": "0.001", "orbit_id": "test"}},
+        {"source_record": 2, "body_evidence": "cad_row",
+         "values": {"jd": "2461045.4", "cd": "Mock outside encounter", "dist": "0.002"}},
+    ]
+    second = tmp_path / "second.json"
+    second.write_text(json.dumps(doc))
+    second.with_suffix(".sha256").write_text(sha256_bytes(second.read_bytes()))
+
+    publish = api("catalogue_orbits")["catalogue"]
+    target = tmp_path / "public"
+    digest = publish([second, first], target)
+    manifest = target / "catalogue.json"
+    assert digest == publish([first, second], target) == sha256_bytes(manifest.read_bytes())
+    entries = json.loads(manifest.read_bytes())["entries"]
+    assert [row["spkid"] for row in entries] == ["2000001", "2000002"]
+    assert entries[0]["first_jd_tdb"] != entries[1]["first_jd_tdb"]
+    for entry in entries:
+        assert sha256_bytes((target / entry["path"]).read_bytes()) == entry["sha256"]
+    with pytest.raises(ValueError, match="Duplicate"):
+        publish([first, first], target)
+    second.write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="checksum"):
+        publish([first, second], target)
+    assert sha256_bytes(manifest.read_bytes()) == digest

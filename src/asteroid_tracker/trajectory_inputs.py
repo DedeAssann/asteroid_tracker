@@ -9,8 +9,9 @@ from .trajectory import AU, LD, compare, earth_query, minima, synchronize
 VERSION = "0.4.2"
 
 
-def trajectory_inputs(config, designation, start, stop, step, offline, refresh, data, output, acquisitions):
-    identity, encounters, provenance = verified_inputs(config, data, output, designation)
+def trajectory_inputs(config, designation, start, stop, step, offline, refresh, data, output, acquisitions, *,
+                      orbit_profile=None):
+    identity, encounters, provenance = verified_inputs(config, data, output, designation, orbit_profile=orbit_profile)
     cfg = effective_configuration(identity["spkid"], start, stop, step)
     selection = cfg["time_selection"]
     sources, tables, hashes = {}, {}, {}

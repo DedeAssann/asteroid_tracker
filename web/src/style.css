@@ -495,3 +495,126 @@ input::-moz-range-progress {
     transition: none;
   }
 }
+
+#object-list {
+  max-height: calc(100dvh - var(--panel-top) - 145px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#object-list details {
+  padding: 5px 3px 0;
+}
+.catalogue-picker {
+  text-align: left;
+}
+.catalogue-picker input[type="search"] {
+  width: 100%;
+  margin-top: 5px;
+  background: #070e20;
+  border: 1px solid var(--edge);
+  color: var(--ink);
+  border-radius: 4px;
+  padding: 5px;
+  font: inherit;
+}
+.catalogue-picker ul {
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+.catalogue-picker button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.catalogue-picker small {
+  display: block;
+  font-size: 10px;
+}
+.catalogue-picker [aria-current="true"] {
+  border-color: var(--violet);
+}
+.catalogue-recovery {
+  pointer-events: auto;
+  padding: 12px;
+  max-width: min(380px, 90vw);
+}
+.scene-option,
+.scene-origin {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 4px 0;
+}
+.scene-origin {
+  flex-wrap: wrap;
+}
+.scene-option input {
+  accent-color: var(--cyan);
+}
+@media (pointer: coarse) {
+  .scene-option,
+  .catalogue-picker input[type="search"] {
+    min-height: 36px;
+  }
+}
+.analysis-toggle {
+  width: 100%;
+  margin-bottom: 8px;
+  color: var(--cyan);
+  font-size: 12px;
+}
+.expanded-inspector {
+  width: min(356px, calc(100vw - 2 * var(--inset)));
+}
+.analysis-content {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.analysis-content button {
+  margin: 4px 4px 4px 0;
+}
+.analysis-content dt {
+  color: var(--cyan);
+}
+.analysis-content dd {
+  margin: 0 0 5px;
+  font-family: var(--mono);
+}
+.sample-plot {
+  margin: 8px 0;
+}
+.sample-plot figcaption {
+  color: var(--ink);
+}
+.sample-plot svg {
+  width: 100%;
+  display: block;
+  fill: var(--muted);
+  font: 10px var(--mono);
+}
+.plot-axis,
+.plot-cursor {
+  stroke: var(--edge);
+  fill: none;
+}
+.plot-line {
+  stroke: var(--cyan);
+  stroke-width: 1.6;
+  fill: none;
+}
+.plot-line.relative_speed_km_s {
+  stroke: var(--violet);
+}
+.plot-sample {
+  fill: var(--ink);
+}
+.plot-minimum {
+  fill: none;
+  stroke: var(--violet);
+  stroke-width: 1.5;
+}
