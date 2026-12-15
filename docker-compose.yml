@@ -1,0 +1,19 @@
+services:
+  workspace:
+    image: asteroid-tracker-dev:local
+    build:
+      context: .
+      args:
+        ORBIT_UID: "${ORBIT_UID:-1000}"
+        ORBIT_GID: "${ORBIT_GID:-1000}"
+    init: true
+    shm_size: 1gb
+    working_dir: /workspace
+    volumes:
+      - type: bind
+        source: .
+        target: /workspace
+      # An anonymous volume initializes from the image and masks host-side npm packages.
+      - /workspace/web/node_modules
+    ports:
+      - "127.0.0.1:${ORBIT_WEB_PORT:-5173}:5173"

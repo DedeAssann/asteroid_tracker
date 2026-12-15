@@ -1,0 +1,31 @@
+{
+  "name": "Asteroid Tracker · Orbit Explorer",
+  "dockerComposeFile": "../docker-compose.yml",
+  "service": "workspace",
+  "runServices": ["workspace"],
+  "workspaceFolder": "/workspace",
+  "remoteUser": "orbit",
+  "overrideCommand": true,
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": {
+      "label": "Orbit Explorer (Vite)",
+      "onAutoForward": "notify",
+      "visibility": "private"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "dbaeumer.vscode-eslint"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/usr/local/bin/python",
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  },
+  "postCreateCommand": "python --version && node --version && npm --version && python -m pip check && npm --prefix web test"
+}
