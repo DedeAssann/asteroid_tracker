@@ -121,6 +121,13 @@ def effective_configuration(spkid, start=DEFAULT_START, stop=DEFAULT_STOP, step=
 
 
 EARTH = {"lookup": "major_body", "command": "399"}
+MOON = {"lookup": "major_body", "command": "301"}
+MAJOR_BODIES = {"Earth": EARTH, "Moon": MOON}
+
+
+def moon_configuration(configuration):
+    """Reuse the exact grid and frame options for the lunar center."""
+    return {**configuration, "target": MOON.copy()}
 
 
 def earth_configuration(configuration):

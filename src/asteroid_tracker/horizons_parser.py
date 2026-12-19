@@ -93,7 +93,10 @@ def parse_response(content, requested_designation, requested_spkid):
     target_text, target_source = _clean_target(_line_value(before, "Target body name"))
     center_text, center_source = _clean_target(_line_value(before, "Center body name"))
     if requested_spkid is None:
-        if requested_designation != "Earth" or target_text != "Earth (399)":
+        if requested_designation == "Moon":
+            if target_text != "Moon (301)":
+                raise HorizonsError("moon_identity_mismatch", resolved_target=target_text)
+        elif requested_designation != "Earth" or target_text != "Earth (399)":
             raise HorizonsError("earth_geocenter_mismatch", resolved_target=target_text)
     elif not _designation_matches(requested_designation, target_text):
         raise HorizonsError("target_identity_mismatch", resolved_target=target_text)
@@ -142,8 +145,10 @@ def parse_response(content, requested_designation, requested_spkid):
     solution = _solution_information(before)
     if requested_spkid is None:
         identity = {
-            "horizons_command": "399", "horizons_resolved_target": target_text,
-            "horizons_target_source": target_source, "verification": "exact_earth_geocenter_399",
+            "horizons_command": "301" if requested_designation == "Moon" else "399",
+            "horizons_resolved_target": target_text,
+            "horizons_target_source": target_source,
+            "verification": "exact_moon_center_301" if requested_designation == "Moon" else "exact_earth_geocenter_399",
         }
     else:
         identity = {

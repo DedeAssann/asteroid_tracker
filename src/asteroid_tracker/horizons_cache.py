@@ -6,7 +6,7 @@ from pathlib import Path
 from .horizons_client import request_vectors
 from .horizons_parser import parse_response
 from .horizons_request import (
-    API_VERSION, EARTH, MAX_RESPONSE_BYTES, SOURCE, HorizonsError,
+    API_VERSION, MAJOR_BODIES, MAX_RESPONSE_BYTES, SOURCE, HorizonsError,
     configuration_key, request_matches,
 )
 from .paths import child_path
@@ -98,7 +98,7 @@ def get_vectors(directory, designation, spkid, configuration, *, offline=False, 
         raise ValueError("Offline and refresh are mutually exclusive")
     target = configuration.get("target", {})
     if spkid is None:
-        if designation != "Earth" or target != EARTH:
+        if designation not in MAJOR_BODIES or target != MAJOR_BODIES[designation]:
             raise HorizonsError("unsupported_major_body")
     elif target != {"lookup": "DES", "spkid": spkid, "command": f"DES={spkid};"}:
         raise HorizonsError("configuration_identity_mismatch")

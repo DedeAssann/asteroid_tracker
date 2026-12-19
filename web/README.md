@@ -1,4 +1,4 @@
-# Orbit Explorer · v0.4.4
+# Orbit Explorer · v0.4.5
 
 ## Run the synthetic example
 
@@ -224,3 +224,121 @@ Copy catalogue.json, catalogue.sha256 and the datasets directory from
 web/public, rebuild and start Vite preview. From web run
 `python test/catalogue_smoke.py`. These mocked files are for testing and
 should be removed before running with an observation archive.
+
+## Moon and fixed lunar distance
+
+The **Lunar reference** menu toggles the Horizons Moon path and the fixed
+1 LD ring independently. **Near-Earth view** switches to Earth-centered
+coordinates and explicitly frames the selected encounter geometry.
+You can then pan, rotate and zoom normally. Toggling the path or ring
+preserves the camera.
+
+The 1 LD ring has radius 384,400 km in the displayed J2000 ecliptic plane.
+Its center follows Earth in Sun-centered view. This schematic remains
+available with older exports. The instantaneous Earth–Moon and
+asteroid–Moon distances require verified Moon 301 samples at the same
+JD TDB epochs as the encounter. Enhanced visibility uses exaggerated body markers.
+The Moon path connects only the acquired samples and stays open.
+
+An optional independent arc uses its own Earth and Moon acquisitions.
+Enable it in Earth-centered mode. Its interval is displayed independently
+of the encounter timeline. It does not update the encounter marker,
+distances, or asteroid trajectory. Use a roughly 30-day window with a
+2-hour step to show approximately one revolution. An arc only covers
+the epochs actually sampled.
+
+### Body sizes and selection
+
+In **Scene display**, choose **Physical scale** to draw the Sun, Earth and
+Moon using their reference radii of 695,700 km, 6,371 km and 1,737.4 km,
+respectively. The renderer divides these radii by 149,597,870.7 km per AU.
+The default **Enhanced visibility** applies a screen-size floor. Earth
+and Moon use proportional floors at the same camera depth. The asteroid
+is a symbolic marker in both modes. Sizing and glow are display options.
+Positions and scientific distances use the same source samples in either
+mode. [Solar reference radius](https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html?level=1) ·
+[Earth and Moon mean radii](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html)
+
+Pointer targets are independent of glow and rendered size. Hover over the
+Sun, Earth or Moon to see its label. Click or tap a target to select it,
+or use the object list when bodies overlap or fall offscreen. Selecting
+a body updates the inspector. Use **Focus selected** to aim the camera.
+Earth and Moon focus frame the body from the current viewing angle.
+
+The synchronized Horizons Moon path is solid silver. The independent
+longer arc is dashed violet and available in Earth-centered view. The
+fixed ecliptic ring is dotted cyan. Their controls and the active legend
+use matching samples of each line style.
+
+### Validate with real Horizons data in Colab
+
+Use the repository's existing [verified-data workflow](../README.md) to
+prepare a successful CAD/SBDB/Horizons trajectory archive for an object
+in your CAD snapshot. The example below uses 2026 XT4 and is appropriate
+when that object's verified inputs are available. Run from the checkout
+root on the v0.4.5 branch. Quoted arguments also work as Colab shell commands.
+
+```sh
+python manage.py analyze-trajectory --current --designation "2026 XT4" --start JD2461387.5 --stop JD2461389.5 --step "10 m"
+python manage.py export-orbit --current --fetch-moon
+python manage.py export-orbit --current --with-moon
+```
+
+The first export can fetch a missing Moon response. The second requires the
+verified cache and performs no network access. The two exports should
+print the same SHA-256 if the source files and receipts are unchanged.
+Download orbit.json and orbit.sha256 from web/public and copy both into
+the local web/public directory, then run the frontend. If a local catalogue
+is present, rebuild it with the updated export to select the lunar window.
+
+To add the independent longer arc, use this export instead. Keep the
+same independent window on a later `--with-moon` offline replay.
+
+```sh
+python manage.py export-orbit --current --fetch-moon --lunar-window JD2461375.5 JD2461405.5 "2 h"
+```
+
+Check the export and inspect the first Earth–Moon distance independently.
+This Colab cell uses the original published heliocentric position strings.
+
+```python
+import hashlib, json
+from decimal import Decimal, localcontext
+from pathlib import Path
+
+p = Path("web/public/orbit.json")
+assert hashlib.sha256(p.read_bytes()).hexdigest() == p.with_suffix(".sha256").read_text().strip()
+data = json.loads(p.read_bytes())
+lunar = data["lunar"]
+assert lunar["source"]["resolved_identity"]["horizons_resolved_target"] == "Moon (301)"
+assert len(data["samples"]) == len(lunar["samples"])
+with localcontext() as ctx:
+    ctx.prec = 40
+    for encounter, moon in zip(data["samples"], lunar["samples"]):
+        assert Decimal(encounter["jd_tdb"]) == Decimal(moon["jd_tdb"])
+        relative = [Decimal(m) - Decimal(e) for m, e in zip(moon["position_km"], encounter["earth"])]
+        assert relative == list(map(Decimal, moon["geocentric_km"]))
+        assert sum(x*x for x in relative).sqrt() == Decimal(moon["earth_moon_km"])
+print("Verified alignment and Earth–Moon distances for", len(lunar["samples"]), "samples")
+```
+
+### Data compatibility
+
+The enclosing dataset stays schema 1. The optional lunar extension is
+independently versioned with `schema: 1`. Its source is the Moon Horizons
+receipt, excluding local file paths. Each synchronized row contains
+JD TDB, heliocentric and Earth-relative positions in km, instantaneous
+Earth–Moon distance in km, and asteroid–Moon separation in km.
+The independent arc carries two receipts and its separately sampled
+positions and distances. The catalogue's optional lunar flag must agree
+with the dataset. Vite and the browser keep the existing whole-file
+SHA-256 checks before rendering. Exports without this extension still
+load. An explicitly requested lunar export fails on a missing or invalid
+cache instead of publishing an incomplete replacement.
+
+Browser tests use synthetic acquisition fixtures. To run the lunar browser
+smoke test, run the Python suite with a temporary pytest base directory,
+copy the catalogue and datasets from that directory's
+`test_lunar_export_offline_and_0/public` to web/public, and start Vite preview.
+Run `python test/lunar_smoke.py` from web with Playwright available. Keep these
+synthetic fixtures out of any real catalogue.

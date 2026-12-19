@@ -5,13 +5,15 @@ import json
 from pathlib import Path
 
 from asteroid_tracker.config import load_config
+from asteroid_tracker.horizons_request import effective_configuration
+from asteroid_tracker.lunar import acquire_lunar, portable_receipt
 from asteroid_tracker.paths import ROOT, child_path, directories
 from asteroid_tracker.profile_inputs import bounded_bytes
 from asteroid_tracker.provenance import atomic_write, json_bytes, sha256_bytes
 from asteroid_tracker.trajectory_inputs import VERSION, trajectory_inputs
 
 
-def export(config, destination):
+def export(config, destination, *, with_moon=False, fetch_moon=False, lunar_window=None):
     if destination.suffix != ".json":
         raise ValueError("Choose a .json destination")
     data, output = directories(config)
@@ -49,7 +51,7 @@ def export(config, destination):
     cad_acquisition = dataset["input_provenance"]["cad"]["chain"]["processing"][
         "metadata"]["acquisition"]["metadata"]
     result = {
-        "schema": 1, "kind": "horizons", "exporter": "0.4.4",
+        "schema": 1, "kind": "horizons", "exporter": "0.4.5",
         "designation": identity["des"], "spkid": identity["spkid"],
         "center": "Sun (10)", "frame": "Ecliptic of J2000.0", "system": "ICRF",
         "corrections": "NONE", "units": "KM-S", "time": "TDB",
@@ -67,8 +69,7 @@ def export(config, destination):
     for body, source in dataset["sources"].items():
         receipt = source["receipt"]
         # Exclude machine-local paths and unrelated upstream records.
-        result["sources"][body] = {**receipt, "raw": {
-            k: receipt["raw"][k] for k in ("sha256", "size_bytes")}}
+        result["sources"][body] = portable_receipt(receipt)
     for i, row in enumerate(dataset["relative_states"]):
         sample = {k: row[k] for k in ("jd_tdb", "calendar_tdb", "distance_km",
                                       "distance_ld", "relative_speed_km_s")}
@@ -76,6 +77,11 @@ def export(config, destination):
             position = table["states"][i]["position_km"]
             sample[body] = [position[k] for k in "xyz"]
         result["samples"].append(sample)
+    if with_moon or fetch_moon or lunar_window is not None:
+        configuration = dataset["sources"]["asteroid"]["receipt"]["effective_configuration"]
+        longer = effective_configuration(identity["spkid"], *lunar_window) if lunar_window is not None else None
+        result["lunar"] = acquire_lunar(data / "raw" / "horizons", configuration, tables,
+                                        allow_download=fetch_moon, longer=longer)
     encoded = json.dumps(result, separators=(",", ":"), allow_nan=False).encode()
     if len(encoded) > 8 << 20:
         raise ValueError("Export exceeds 8 MiB")
@@ -90,8 +96,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/default.yaml")
     parser.add_argument("--output", type=Path, default=ROOT / "web/public/orbit.json")
+    parser.add_argument("--with-moon", action="store_true", help="Require a verified cached lunar ephemeris")
+    parser.add_argument("--fetch-moon", action="store_true",
+                        help="Allow acquisition of missing lunar reference states and independent Earth states")
+    parser.add_argument("--lunar-window", nargs=3, metavar=("START", "STOP", "STEP"),
+                        help="Include an independent Earth/Moon arc, for example 30 days at a 2 h step")
     args = parser.parse_args()
     try:
-        print("Orbit export SHA-256", export(load_config(args.config), args.output))
+        print("Orbit export SHA-256", export(load_config(args.config), args.output,
+                                             with_moon=args.with_moon, fetch_moon=args.fetch_moon,
+                                             lunar_window=args.lunar_window))
     except (KeyError, TypeError, OSError, ValueError, ArithmeticError) as error:
         parser.exit(1, f"Export refused: {error}\n")

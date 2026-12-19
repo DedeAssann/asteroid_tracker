@@ -1,4 +1,7 @@
-export type Body = "sun" | "earth" | "asteroid";
+import { AU_KM, validateLunar, type LunarData } from "./lunar.ts";
+
+export type PrimaryBody = "sun" | "earth" | "asteroid";
+export type Body = PrimaryBody | "moon";
 export type Sample = {
   jd_tdb: string;
   calendar_tdb: string;
@@ -8,7 +11,7 @@ export type Sample = {
   distance_ld: string;
   relative_speed_km_s: string;
 };
-type Source = {
+export type Source = {
   requested_identity: { designation: string; spkid: string | null };
   raw: { sha256: string };
   acquired_at_utc: string;
@@ -60,6 +63,7 @@ export type Dataset = {
   samples: Sample[];
   sources: Record<"asteroid" | "earth", Source>;
   limitations: string;
+  lunar?: LunarData;
   trajectory_sha256?: string;
   cad_sha256?: string;
   cad_source?: { sha256: string; acquired_at_utc: string };
@@ -227,6 +231,7 @@ export function validate(value: unknown, demo: boolean): Dataset {
       "Invalid SBDB orbital profile",
     );
   }
+  validateLunar(d);
   return d;
 }
 
@@ -267,16 +272,19 @@ export type SceneDisplay = {
   markers: boolean;
   elapsed: boolean;
   guides: boolean;
+  moonPath: boolean;
+  ldRing: boolean;
+  longArc: boolean;
 };
 export function position(
   s: Sample,
-  body: Body,
+  body: PrimaryBody,
   origin: ViewOrigin = "sun",
 ): [number, number, number] {
   const values = body === "sun" ? [0, 0, 0] : s[body].map(Number);
   const [x, y, z] = values.map(
     (value, i) =>
-      (value - (origin === "earth" ? Number(s.earth[i]) : 0)) / 149597870.7,
+      (value - (origin === "earth" ? Number(s.earth[i]) : 0)) / AU_KM,
   );
   return [x, z, y === 0 ? 0 : -y];
 }
