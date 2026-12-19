@@ -39,7 +39,8 @@ def catalogue(inputs, output):
         sources = {body: {key: doc["sources"][body][key] for key in ("source", "acquired_at_utc")}
                    for body in ("earth", "asteroid")}
         features = {"cad_encounters": bool(doc.get("cad_comparison", {}).get("events")),
-                    "orbital_profile": bool(doc.get("orbital_profile"))}
+                    "orbital_profile": bool(doc.get("orbital_profile")),
+                    "lunar": bool(doc.get("lunar"))}
         file = f"datasets/{digest}.json"
         files[file] = content
         entries.append(dict(designation=designation, spkid=spkid, first_jd_tdb=first,

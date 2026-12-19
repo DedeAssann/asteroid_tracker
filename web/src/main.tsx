@@ -20,6 +20,7 @@ import {
 } from "./data";
 import { catalogue, loadEntry, search, type Entry } from "./catalogue";
 import { Analysis } from "./Analysis";
+import type { SizeMode } from "./bodySizing";
 import type { Focus } from "./Scene";
 import "./style.css";
 
@@ -78,7 +79,6 @@ const format = (s: string, d = 2) =>
     maximumFractionDigits: d,
     minimumFractionDigits: d,
   });
-const bodies = ["sun", "earth", "asteroid"] as const;
 
 type CatalogueProps = {
   entries: Entry[];
@@ -123,7 +123,7 @@ function CataloguePicker({ entries, active, choose }: CatalogueProps) {
 
 const displayOptions: [keyof SceneDisplay, string][] = [
   ["trajectories", "Trajectories"],
-  ["labels", "Labels"],
+  ["labels", "Hover labels"],
   ["markers", "Position markers"],
   ["elapsed", "Elapsed segments"],
   ["guides", "Axis guides"],
@@ -145,6 +145,7 @@ function Explorer({
     [objectsOpen, showObjects] = useState(innerWidth > 600),
     [timelineOpen, showTimeline] = useState(true),
     [immersive, setImmersive] = useState(false);
+  const [sizeMode, setSizeMode] = useState<SizeMode>("enhanced");
   const [origin, setOrigin] = useState<ViewOrigin>("sun");
   const [analysis, setAnalysis] = useState(false);
   const [display, setDisplay] = useState<SceneDisplay>({
@@ -153,6 +154,9 @@ function Explorer({
     markers: true,
     elapsed: true,
     guides: false,
+    moonPath: Boolean(d.lunar),
+    ldRing: false,
+    longArc: false,
   });
   const immersiveButton = useRef<HTMLButtonElement>(null);
   const [focus, setFocus] = useState<Focus>({ body: "reset" }),
@@ -161,7 +165,17 @@ function Explorer({
       gl?.getExtension("WEBGL_lose_context")?.loseContext();
       return !gl;
     });
-  const names = { sun: "Sun", earth: "Earth", asteroid: d.designation };
+  const bodies: Body[] = d.lunar
+    ? ["sun", "earth", "asteroid", "moon"]
+    : ["sun", "earth", "asteroid"];
+  const names = {
+    sun: "Sun",
+    earth: "Earth",
+    asteroid: d.designation,
+    moon: "Moon",
+  };
+  const moon = d.lunar?.samples[i];
+  const independent = d.lunar?.independent_arc;
   const s = d.samples[i];
   const seek = (x: number) => {
     play(false);
@@ -188,7 +202,12 @@ function Explorer({
     return () => window.removeEventListener("keydown", exit);
   }, [immersive]);
   const pct = last ? (100 * i) / last : 0;
-  const target = selected === "sun" ? ["0", "0", "0"] : s[selected];
+  const target =
+    selected === "sun"
+      ? ["0", "0", "0"]
+      : selected === "moon"
+        ? (moon?.position_km ?? [])
+        : s[selected];
   return (
     <main>
       <div className="universe">
@@ -207,6 +226,7 @@ function Explorer({
                 data={d}
                 origin={origin}
                 display={display}
+                sizeMode={sizeMode}
                 index={i}
                 selected={selected}
                 select={select}
@@ -240,7 +260,7 @@ function Explorer({
         </svg>
         <div className="brand">
           ORBIT <b>EXPLORER</b>
-          <small>ASTEROID TRACKER / 0.4.4</small>
+          <small>ASTEROID TRACKER / 0.4.5</small>
         </div>
         <span className="badge">
           {demo ? "Synthetic demo" : "JPL Horizons"}
@@ -301,6 +321,16 @@ function Explorer({
             <Icon name="focus" />
             Focus selected
           </button>
+          <button
+            disabled={failed}
+            className="focus"
+            onClick={() => {
+              setOrigin("earth");
+              setFocus({ body: "near-earth" });
+            }}
+          >
+            Near-Earth view
+          </button>
           {entries.length > 0 && (
             <details>
               <summary>Catalogue</summary>
@@ -311,6 +341,53 @@ function Explorer({
               />
             </details>
           )}
+          <details>
+            <summary>Lunar reference</summary>
+            <label className="scene-option">
+              <input
+                type="checkbox"
+                checked={display.moonPath}
+                disabled={!d.lunar}
+                onChange={(event) =>
+                  setDisplay({ ...display, moonPath: event.target.checked })
+                }
+              />
+              <span
+                className="lunar-key lunar-key-encounter"
+                aria-hidden="true"
+              />
+              Horizons Moon path
+            </label>
+            {!d.lunar && <p>Moon ephemeris unavailable.</p>}
+            <label className="scene-option">
+              <input
+                type="checkbox"
+                checked={display.ldRing}
+                onChange={(event) =>
+                  setDisplay({ ...display, ldRing: event.target.checked })
+                }
+              />
+              <span className="lunar-key lunar-key-ring" aria-hidden="true" />1
+              LD ring
+            </label>
+            {independent && (
+              <label className="scene-option">
+                <input
+                  type="checkbox"
+                  checked={display.longArc}
+                  disabled={origin !== "earth" || !display.moonPath}
+                  onChange={(event) =>
+                    setDisplay({ ...display, longArc: event.target.checked })
+                  }
+                />
+                <span
+                  className="lunar-key lunar-key-independent"
+                  aria-hidden="true"
+                />
+                Independent arc (Earth view)
+              </label>
+            )}
+          </details>
           <details>
             <summary>Scene display</summary>
             <label className="scene-origin">
@@ -323,6 +400,18 @@ function Explorer({
               >
                 <option value="sun">Sun</option>
                 <option value="earth">Earth</option>
+              </select>
+            </label>
+            <label className="scene-origin">
+              Body sizes
+              <select
+                value={sizeMode}
+                onChange={(event) =>
+                  setSizeMode(event.target.value as SizeMode)
+                }
+              >
+                <option value="enhanced">Enhanced visibility</option>
+                <option value="physical">Physical scale</option>
               </select>
             </label>
             {displayOptions.map(([key, label]) => (
@@ -366,7 +455,9 @@ function Explorer({
             ? "Asteroid · SPK " + (d.spkid ?? "unassigned")
             : selected === "earth"
               ? "Earth geocenter · 399"
-              : "Solar center · 10"}
+              : selected === "moon"
+                ? "Lunar center · 301"
+                : "Solar center · 10"}
         </small>
         <section>
           <h4>Heliocentric position · km</h4>
@@ -388,6 +479,52 @@ function Explorer({
           <strong title={s.relative_speed_km_s}>
             {format(s.relative_speed_km_s, 4)} <em>km/s</em>
           </strong>
+        </section>
+        <section>
+          <h4>Lunar comparison</h4>
+          <small>
+            {origin === "earth" ? "Earth-centered" : "Sun-centered"} · JD{" "}
+            {s.jd_tdb} TDB
+          </small>
+          {moon ? (
+            <>
+              <div className="metric-label">Instantaneous Earth–Moon</div>
+              <strong title={moon.earth_moon_km}>
+                {format(moon.earth_moon_km)} <em>km</em>
+              </strong>
+              <div className="metric-label">Asteroid–Moon separation</div>
+              <strong title={moon.asteroid_moon_km}>
+                {format(moon.asteroid_moon_km!)} <em>km</em>
+              </strong>
+              <details>
+                <summary>Moon ephemeris</summary>
+                <p>
+                  NASA/JPL Horizons · {d.lunar!.source.acquired_at_utc} UTC
+                  <br />
+                  SHA-256 {d.lunar!.source.raw.sha256}
+                  <br />
+                  JD {d.lunar!.samples[0].jd_tdb} –{" "}
+                  {d.lunar!.samples.at(-1)!.jd_tdb} TDB
+                </p>
+                {independent && (
+                  <p>
+                    Independent Earth-centered arc JD{" "}
+                    {independent.samples[0].jd_tdb} –
+                    {independent.samples.at(-1)!.jd_tdb} TDB
+                    <br />
+                    Earth SHA-256 {independent.earth_source.raw.sha256} ·{" "}
+                    {independent.earth_source.acquired_at_utc} UTC
+                    <br />
+                    Moon SHA-256 {independent.moon_source.raw.sha256} ·{" "}
+                    {independent.moon_source.acquired_at_utc} UTC
+                  </p>
+                )}
+              </details>
+            </>
+          ) : (
+            <p>Verified Moon ephemeris unavailable.</p>
+          )}
+          <small>1 LD = 384,400 km (fixed)</small>
         </section>
         <details>
           <summary>Source &amp; reference frame</summary>
@@ -437,8 +574,39 @@ function Explorer({
         </button>
       </div>
       <small className="scale-note">
-        {origin === "sun" ? "Sun-centered" : "Earth-centered"} · Markers not to
-        scale
+        {display.moonPath && moon && (
+          <span className="ring-caption">
+            <span
+              className="lunar-key lunar-key-encounter"
+              aria-hidden="true"
+            />{" "}
+            Horizons Moon path
+          </span>
+        )}
+        {display.ldRing && (
+          <span className="ring-caption">
+            <span className="lunar-key lunar-key-ring" aria-hidden="true" /> 1
+            LD · schematic ecliptic ring · 384,400 km
+          </span>
+        )}
+        {origin === "earth" &&
+          display.moonPath &&
+          display.longArc &&
+          independent && (
+            <span className="ring-caption">
+              <span
+                className="lunar-key lunar-key-independent"
+                aria-hidden="true"
+              />{" "}
+              Independent lunar arc · JD {independent.samples[0].jd_tdb}–
+              {independent.samples.at(-1)!.jd_tdb} TDB
+            </span>
+          )}
+        {origin === "sun" ? "Sun-centered" : "Earth-centered"} ·{" "}
+        {sizeMode === "enhanced"
+          ? "Body sizes exaggerated"
+          : "Physical body sizes"}{" "}
+        · Symbolic asteroid
       </small>
       <footer className="glass" hidden={immersive}>
         <div className="timeline-heading">

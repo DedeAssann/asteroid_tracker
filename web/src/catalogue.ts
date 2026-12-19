@@ -11,7 +11,11 @@ export type Entry = {
   sha256: string;
   path: string;
   sources: Record<(typeof bodies)[number], Acquisition>;
-  features: { cad_encounters: boolean; orbital_profile: boolean };
+  features: {
+    cad_encounters: boolean;
+    orbital_profile: boolean;
+    lunar?: boolean;
+  };
 };
 const jd = /^\d{7}(\.\d+)?$/;
 
@@ -44,6 +48,8 @@ export function catalogue(value: unknown): Entry[] {
       entry.sample_count > 1000 ||
       typeof entry.features?.cad_encounters !== "boolean" ||
       typeof entry.features.orbital_profile !== "boolean" ||
+      (entry.features.lunar !== undefined &&
+        typeof entry.features.lunar !== "boolean") ||
       bodies.some(
         (body) =>
           entry.sources?.[body]?.source !== "NASA/JPL Horizons API" ||
@@ -80,6 +86,7 @@ export function verifyEntry(entry: Entry, data: Dataset) {
     Boolean(data.cad_comparison?.events.length) !==
       entry.features.cad_encounters ||
     Boolean(data.orbital_profile) !== entry.features.orbital_profile ||
+    Boolean(data.lunar) !== (entry.features.lunar ?? false) ||
     bodies.some(
       (body) =>
         data.sources[body].source !== entry.sources[body].source ||

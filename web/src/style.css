@@ -420,12 +420,17 @@ input::-moz-range-progress {
 .scale-note {
   right: var(--inset);
   bottom: var(--inset);
+  max-width: calc(50% - 252px - var(--inset) - 12px);
+  text-align: right;
   pointer-events: none;
 }
 @media (max-width: 730px) {
   .view-tools,
   .scale-note {
     bottom: calc(var(--inset) + 100px);
+  }
+  .scale-note {
+    max-width: calc(100vw - 85px);
   }
   aside {
     max-height: calc(100dvh - var(--panel-top) - 155px);
@@ -617,4 +622,33 @@ input::-moz-range-progress {
   fill: none;
   stroke: var(--violet);
   stroke-width: 1.5;
+}
+
+.moon {
+  --tone: #c6d9ee;
+}
+.tag.moon {
+  transform: translate(40%, -29px);
+}
+.ring-caption {
+  display: block;
+  color: var(--cyan);
+  text-align: right;
+}
+
+.lunar-key {
+  display: inline-block;
+  flex: 0 0 12px;
+  width: 12px;
+  border-top: 2px solid #c6d9ee;
+  vertical-align: middle;
+}
+.lunar-key-independent {
+  border-top: 2px dashed #c690ff;
+}
+.lunar-key-ring {
+  border-top: 2px dotted #86d4e4;
+}
+.scene-origin select {
+  max-width: 100%;
 }
