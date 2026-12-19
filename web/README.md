@@ -237,7 +237,7 @@ The 1 LD ring has radius 384,400 km in the displayed J2000 ecliptic plane.
 Its center follows Earth in Sun-centered view. This schematic remains
 available with older exports. The instantaneous Earth–Moon and
 asteroid–Moon distances require verified Moon 301 samples at the same
-JD TDB epochs as the encounter. Body sizes are visually exaggerated.
+JD TDB epochs as the encounter. Enhanced visibility uses exaggerated body markers.
 The Moon path connects only the acquired samples and stays open.
 
 An optional independent arc uses its own Earth and Moon acquisitions.
@@ -246,6 +246,29 @@ of the encounter timeline. It does not update the encounter marker,
 distances, or asteroid trajectory. Use a roughly 30-day window with a
 2-hour step to show approximately one revolution. An arc only covers
 the epochs actually sampled.
+
+### Body sizes and selection
+
+In **Scene display**, choose **Physical scale** to draw the Sun, Earth and
+Moon using their reference radii of 695,700 km, 6,371 km and 1,737.4 km,
+respectively. The renderer divides these radii by 149,597,870.7 km per AU.
+The default **Enhanced visibility** applies a screen-size floor. Earth
+and Moon use proportional floors at the same camera depth. The asteroid
+is a symbolic marker in both modes. Sizing and glow are display options.
+Positions and scientific distances use the same source samples in either
+mode. [Solar reference radius](https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html?level=1) ·
+[Earth and Moon mean radii](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html)
+
+Pointer targets are independent of glow and rendered size. Hover over the
+Sun, Earth or Moon to see its label. Click or tap a target to select it,
+or use the object list when bodies overlap or fall offscreen. Selecting
+a body updates the inspector. Use **Focus selected** to aim the camera.
+Earth and Moon focus frame the body from the current viewing angle.
+
+The synchronized Horizons Moon path is solid silver. The independent
+longer arc is dashed violet and available in Earth-centered view. The
+fixed ecliptic ring is dotted cyan. Their controls and the active legend
+use matching samples of each line style.
 
 ### Validate with real Horizons data in Colab
 

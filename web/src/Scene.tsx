@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
 import * as T from "three";
@@ -12,6 +12,14 @@ import {
 
 import { AU_KM, LD_KM, ldRing, moonPosition } from "./lunar";
 
+import {
+  BODY_RADIUS_KM,
+  bodySizing,
+  pickBody,
+  type ScreenTarget,
+  type SizeMode,
+} from "./bodySizing";
+
 export type Focus = { body: Body | "reset" | "near-earth" };
 type Props = {
   data: Dataset;
@@ -22,6 +30,7 @@ type Props = {
   lost: () => void;
   origin: ViewOrigin;
   display: SceneDisplay;
+  sizeMode: SizeMode;
 };
 const colors = {
   earth: "#49dfff",
@@ -30,6 +39,12 @@ const colors = {
   moon: "#c6d9ee",
 };
 const ringPoints = ldRing();
+const initialCamera = {
+  fov: 44,
+  near: 1e-6,
+  far: 1000,
+  position: [0, 2.6, 5] as [number, number, number],
+};
 const sceneBodies = (data: Dataset): Body[] =>
   data.lunar
     ? ["sun", "earth", "asteroid", "moon"]
@@ -62,10 +77,13 @@ function LunarTrail({
       {tracks.independent.length > 1 && (
         <Line
           points={tracks.independent}
-          color={colors.moon}
-          lineWidth={1}
+          color="#c690ff"
+          lineWidth={1.5}
+          dashed
+          dashSize={(0.12 * LD_KM) / AU_KM}
+          gapSize={(0.075 * LD_KM) / AU_KM}
           transparent
-          opacity={0.25}
+          opacity={0.57}
           depthWrite={false}
         />
       )}
@@ -239,12 +257,22 @@ function World({
   labels,
   origin,
   display,
+  sizeMode,
 }: Props & {
   labels: React.RefObject<Partial<Record<Body, HTMLDivElement | null>>>;
 }) {
   const { camera, gl, invalidate } = useThree();
   const control = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const texture = useMemo(glow, []);
+  const meshes = useRef<Partial<Record<Body, T.Mesh | null>>>({});
+  const halos = useRef<Partial<Record<Body, T.Sprite | null>>>({});
+  const targets = useRef<ScreenTarget[]>([]);
+  const pointer = useRef<{ x: number; y: number } | undefined>(undefined);
+  const press = useRef<
+    { x: number; y: number; body: Body | undefined } | undefined
+  >(undefined);
+  const selection = useRef(select);
+  selection.current = select;
   const radius = useMemo(
     () =>
       Math.max(
@@ -269,6 +297,63 @@ function World({
     el.addEventListener("webglcontextlost", lost);
     return () => el.removeEventListener("webglcontextlost", lost);
   }, [gl, lost]);
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const local = (event: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    };
+    const clear = () => {
+      pointer.current = undefined;
+      press.current = undefined;
+      invalidate();
+    };
+    const move = (event: PointerEvent) => {
+      pointer.current =
+        event.pointerType === "touch" || event.buttons
+          ? undefined
+          : local(event);
+      invalidate();
+    };
+    const down = (event: PointerEvent) => {
+      if (!event.isPrimary || event.button !== 0) {
+        clear();
+        return;
+      }
+      const p = local(event);
+      press.current = { ...p, body: pickBody(targets.current, p.x, p.y) };
+      move(event);
+    };
+    const up = (event: PointerEvent) => {
+      const p = local(event);
+      const start = press.current;
+      const body = pickBody(targets.current, p.x, p.y);
+      if (
+        event.isPrimary &&
+        start &&
+        body &&
+        body === start.body &&
+        Math.hypot(p.x - start.x, p.y - start.y) < 6
+      ) {
+        selection.current(body);
+      }
+      press.current = undefined;
+      move(event);
+    };
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerdown", down);
+    canvas.addEventListener("pointerup", up);
+    canvas.addEventListener("pointerleave", clear);
+    canvas.addEventListener("pointercancel", clear);
+    return () => {
+      canvas.removeEventListener("pointermove", move);
+      canvas.removeEventListener("pointerdown", down);
+      canvas.removeEventListener("pointerup", up);
+      canvas.removeEventListener("pointerleave", clear);
+      canvas.removeEventListener("pointercancel", clear);
+      canvas.style.cursor = "";
+    };
+  }, [gl, invalidate]);
   // Explicit focus requests only. Scrubbing or selecting never writes camera state.
   useLayoutEffect(() => {
     const controls = control.current!;
@@ -282,19 +367,26 @@ function World({
           ? origin
           : focus.body,
     );
-    const direction =
-      reset || nearEarth
-        ? new T.Vector3(0, nearEarth ? 0.72 : 0.52, 1)
-        : camera.position.clone().sub(controls.target);
+    const direction = reset
+      ? new T.Vector3(0, nearEarth ? 0.72 : 0.52, 1)
+      : camera.position.clone().sub(controls.target);
     const aspect = gl.domElement.clientWidth / gl.domElement.clientHeight;
     const lunarScale = data.lunar
       ? Number(data.lunar.samples[index].earth_moon_km) / AU_KM
       : 0;
     const comparisonScale = Math.max(LD_KM / AU_KM, lunarScale, separation);
+    const focusedRadius =
+      focus.body === "earth" || focus.body === "moon"
+        ? BODY_RADIUS_KM[focus.body] / AU_KM
+        : 0;
     const range = nearEarth
       ? comparisonScale * Math.max(3.2, 3.2 / aspect)
-      : focus.body === "moon"
-        ? Math.max(lunarScale, LD_KM / AU_KM) * 2.7
+      : focusedRadius
+        ? T.MathUtils.clamp(
+            direction.length(),
+            20 * focusedRadius,
+            120 * focusedRadius,
+          )
         : reset
           ? radius * Math.max(2.81, 3.55 / aspect)
           : focus.body === "sun"
@@ -306,19 +398,48 @@ function World({
     controls.update();
     invalidate();
   }, [focus]);
-  useFrame(() => {
+  useFrame(({ size }) => {
     camera.updateMatrixWorld();
+    const visible: ScreenTarget[] = [];
     for (const body of sceneBodies(data)) {
-      const el = labels.current[body];
-      if (!el) continue;
-      const v = point(body).project(camera);
-      el.hidden =
-        !display.labels ||
-        Math.abs(v.z) > 1 ||
-        Math.abs(v.x) > 1 ||
-        Math.abs(v.y) > 1;
-      el.style.left = (1 + v.x) * 50 + "%";
-      el.style.top = (1 - v.y) * 50 + "%";
+      const center = point(body);
+      const depth = -center.clone().applyMatrix4(camera.matrixWorldInverse).z;
+      const projected = center.project(camera);
+      const anchor = labels.current[body];
+      const onScreen =
+        depth > 0 &&
+        Math.abs(projected.z) <= 1 &&
+        Math.abs(projected.x) <= 1 &&
+        Math.abs(projected.y) <= 1;
+      const x = ((1 + projected.x) * size.width) / 2;
+      const y = ((1 - projected.y) * size.height) / 2;
+      const auPerPixel =
+        (Math.max(depth, 1e-6) * 2) /
+        (size.height * camera.projectionMatrix.elements[5]);
+      const sizing = bodySizing(body, sizeMode, auPerPixel);
+      meshes.current[body]?.scale.setScalar(sizing.visual);
+      halos.current[body]?.scale.setScalar(sizing.glow * 2);
+      if (anchor) {
+        anchor.style.left = (projected.x + 1) * 50 + "%";
+        anchor.style.top = (1 - projected.y) * 50 + "%";
+        anchor.dataset.onScreen = String(onScreen);
+      }
+      if (onScreen && display.markers)
+        visible.push({ body, x, y, depth, radius: sizing.pointer });
+    }
+    targets.current = visible;
+    const hover =
+      pointer.current &&
+      pickBody(visible, pointer.current.x, pointer.current.y);
+    gl.domElement.style.cursor = hover ? "pointer" : "";
+    for (const body of sceneBodies(data)) {
+      const anchor = labels.current[body];
+      if (anchor)
+        anchor.hidden =
+          !display.labels ||
+          !display.markers ||
+          anchor.dataset.onScreen !== "true" ||
+          (body !== "asteroid" && hover !== body);
     }
   });
   return (
@@ -364,6 +485,9 @@ function World({
             points={ringPoints}
             color="#86d4e4"
             lineWidth={1}
+            dashed
+            dashSize={(0.035 * LD_KM) / AU_KM}
+            gapSize={(0.045 * LD_KM) / AU_KM}
             transparent
             opacity={0.42}
             depthWrite={false}
@@ -372,28 +496,17 @@ function World({
       )}
       {display.markers &&
         sceneBodies(data).map((body) => {
-          const sun = body === "sun",
-            rock = body === "asteroid";
-          const scale =
-            body === "moon"
-              ? (0.035 * LD_KM) / AU_KM
-              : sun
-                ? 0.076 * radius
-                : Math.min(
-                    radius * (rock ? 0.035 : 0.072),
-                    separation * 0.16 || 0.000001,
-                  );
+          const sun = body === "sun";
+          const rock = body === "asteroid";
 
           return (
-            <group
-              key={body}
-              position={point(body)}
-              onClick={(e) => {
-                e.stopPropagation();
-                select(body);
-              }}
-            >
-              <sprite scale={scale * (sun ? 13 : 7)} raycast={() => null}>
+            <group key={body} position={point(body)}>
+              <sprite
+                ref={(node) => {
+                  halos.current[body] = node;
+                }}
+                raycast={() => null}
+              >
                 <spriteMaterial
                   map={texture}
                   color={colors[body]}
@@ -405,7 +518,9 @@ function World({
               </sprite>
               {rock ? (
                 <mesh
-                  scale={[scale * 1.24, scale * 0.86, scale]}
+                  ref={(node) => {
+                    meshes.current[body] = node;
+                  }}
                   rotation={[0.4, 0.4, 0.6]}
                 >
                   <icosahedronGeometry args={[1, 1]} />
@@ -416,7 +531,11 @@ function World({
                   />
                 </mesh>
               ) : (
-                <mesh scale={scale}>
+                <mesh
+                  ref={(node) => {
+                    meshes.current[body] = node;
+                  }}
+                >
                   <sphereGeometry args={[1, 56, 40]} />
                   {body === "moon" ? (
                     <meshStandardMaterial
@@ -448,7 +567,7 @@ export default function Scene(props: Props) {
         frameloop="demand"
         dpr={[1, 2]}
         gl={{ antialias: true, logarithmicDepthBuffer: true }}
-        camera={{ fov: 44, near: 1e-6, far: 1000 }}
+        camera={initialCamera}
         fallback={<p>3D rendering unavailable</p>}
       >
         <World {...props} labels={labels} />
@@ -460,6 +579,8 @@ export default function Scene(props: Props) {
             labels.current[body] = el;
           }}
           className="anchor"
+          data-body={body}
+          aria-hidden="true"
           hidden
         >
           <div
@@ -474,7 +595,7 @@ export default function Scene(props: Props) {
                 ? "Earth"
                 : body === "moon"
                   ? "Moon"
-                  : props.data.designation}
+                  : props.data.designation + " · symbolic"}
           </div>
         </div>
       ))}

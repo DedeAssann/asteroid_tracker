@@ -20,6 +20,7 @@ import {
 } from "./data";
 import { catalogue, loadEntry, search, type Entry } from "./catalogue";
 import { Analysis } from "./Analysis";
+import type { SizeMode } from "./bodySizing";
 import type { Focus } from "./Scene";
 import "./style.css";
 
@@ -122,7 +123,7 @@ function CataloguePicker({ entries, active, choose }: CatalogueProps) {
 
 const displayOptions: [keyof SceneDisplay, string][] = [
   ["trajectories", "Trajectories"],
-  ["labels", "Labels"],
+  ["labels", "Hover labels"],
   ["markers", "Position markers"],
   ["elapsed", "Elapsed segments"],
   ["guides", "Axis guides"],
@@ -144,6 +145,7 @@ function Explorer({
     [objectsOpen, showObjects] = useState(innerWidth > 600),
     [timelineOpen, showTimeline] = useState(true),
     [immersive, setImmersive] = useState(false);
+  const [sizeMode, setSizeMode] = useState<SizeMode>("enhanced");
   const [origin, setOrigin] = useState<ViewOrigin>("sun");
   const [analysis, setAnalysis] = useState(false);
   const [display, setDisplay] = useState<SceneDisplay>({
@@ -224,6 +226,7 @@ function Explorer({
                 data={d}
                 origin={origin}
                 display={display}
+                sizeMode={sizeMode}
                 index={i}
                 selected={selected}
                 select={select}
@@ -349,6 +352,10 @@ function Explorer({
                   setDisplay({ ...display, moonPath: event.target.checked })
                 }
               />
+              <span
+                className="lunar-key lunar-key-encounter"
+                aria-hidden="true"
+              />
               Horizons Moon path
             </label>
             {!d.lunar && <p>Moon ephemeris unavailable.</p>}
@@ -360,7 +367,8 @@ function Explorer({
                   setDisplay({ ...display, ldRing: event.target.checked })
                 }
               />
-              1 LD ring
+              <span className="lunar-key lunar-key-ring" aria-hidden="true" />1
+              LD ring
             </label>
             {independent && (
               <label className="scene-option">
@@ -371,6 +379,10 @@ function Explorer({
                   onChange={(event) =>
                     setDisplay({ ...display, longArc: event.target.checked })
                   }
+                />
+                <span
+                  className="lunar-key lunar-key-independent"
+                  aria-hidden="true"
                 />
                 Independent arc (Earth view)
               </label>
@@ -388,6 +400,18 @@ function Explorer({
               >
                 <option value="sun">Sun</option>
                 <option value="earth">Earth</option>
+              </select>
+            </label>
+            <label className="scene-origin">
+              Body sizes
+              <select
+                value={sizeMode}
+                onChange={(event) =>
+                  setSizeMode(event.target.value as SizeMode)
+                }
+              >
+                <option value="enhanced">Enhanced visibility</option>
+                <option value="physical">Physical scale</option>
               </select>
             </label>
             {displayOptions.map(([key, label]) => (
@@ -550,9 +574,19 @@ function Explorer({
         </button>
       </div>
       <small className="scale-note">
+        {display.moonPath && moon && (
+          <span className="ring-caption">
+            <span
+              className="lunar-key lunar-key-encounter"
+              aria-hidden="true"
+            />{" "}
+            Horizons Moon path
+          </span>
+        )}
         {display.ldRing && (
           <span className="ring-caption">
-            1 LD · schematic ecliptic ring · 384,400 km
+            <span className="lunar-key lunar-key-ring" aria-hidden="true" /> 1
+            LD · schematic ecliptic ring · 384,400 km
           </span>
         )}
         {origin === "earth" &&
@@ -560,12 +594,19 @@ function Explorer({
           display.longArc &&
           independent && (
             <span className="ring-caption">
+              <span
+                className="lunar-key lunar-key-independent"
+                aria-hidden="true"
+              />{" "}
               Independent lunar arc · JD {independent.samples[0].jd_tdb}–
               {independent.samples.at(-1)!.jd_tdb} TDB
             </span>
           )}
-        {origin === "sun" ? "Sun-centered" : "Earth-centered"} · Markers not to
-        scale
+        {origin === "sun" ? "Sun-centered" : "Earth-centered"} ·{" "}
+        {sizeMode === "enhanced"
+          ? "Body sizes exaggerated"
+          : "Physical body sizes"}{" "}
+        · Symbolic asteroid
       </small>
       <footer className="glass" hidden={immersive}>
         <div className="timeline-heading">
