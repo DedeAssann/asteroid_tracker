@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveMoonIndex } from "../src/overviewMoon.ts";
+import { resolveMoonIndex, moonCoveredEpochs } from "../src/overviewMoon.ts";
 
 const moonSample = (jd, x = "384400.000") => ({
   jd_tdb: jd,
@@ -51,4 +51,22 @@ test("contradicting independent sources reject epoch instead of fabricating Moon
   ]);
   assert.equal(index.epochs.size, 0);
   assert.deepEqual(index.conflicts, ["2461387.5"]);
+});
+
+test("lunar timeline uses only exact shared epochs, no sampled gap filling", () => {
+  const index = resolveMoonIndex([
+    fixture("123", [], [
+      moonSample("2461387.5000000"),
+      moonSample("2461387.7500000"),
+    ]),
+  ]);
+  const shared = [
+    { jd: "2461387.5" },
+    { jd: "2461387.51" },
+    { jd: "2461387.75" },
+    { jd: "2461387.76" },
+  ];
+  assert.deepEqual(moonCoveredEpochs(shared, index).map(e => e.jd),
+    ["2461387.5", "2461387.75"]);
+  assert.equal(moonCoveredEpochs([{ jd: "2461387.6" }], index).length, 0);
 });
