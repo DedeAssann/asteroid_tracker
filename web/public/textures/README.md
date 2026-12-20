@@ -14,3 +14,11 @@ https://github.com/mrdoob/three.js/blob/master/LICENSE
 
 The image is kept unmodified and separate from the JPL Horizons scientific
 datasets and their independently validated checksums.
+
+`moon-surface.jpg` is a locally bundled geographical Moon surface map,
+from `examples/textures/planets/moon_1024.jpg` in the same Three.js
+example repository, at Git blob
+`6963a34dab0af17acfe90e3299263e52d27c6df4`.
+It is illustrative appearance only: it is not synchronized to the Moon's
+orientation or libration at the selected JPL TDB epoch. The actual position
+remains the separately validated Horizons position vector.
