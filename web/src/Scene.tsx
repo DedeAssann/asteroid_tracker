@@ -471,12 +471,16 @@ function World({
                   <sphereGeometry args={[1, 56, 40]} />
                   {sun ? (
                     <meshBasicMaterial
+                      key={sunMaps.color ? "sun-atlas" : "sun-procedural"}
                       map={sunMaps.color ?? sunTexture ?? null}
                       color={sunMaps.color ? "#ffffff" : "#ffe4a8"}
                       toneMapped={false}
                     />
                   ) : (
                     <meshStandardMaterial
+                      key={body === "earth"
+                        ? `earth-${earthMaps.color ? "map" : "fallback"}-${earthMaps.normal ? "normal" : "flat"}`
+                        : `moon-${moonMaps.color ? "map" : "fallback"}`}
                       map={body === "earth" ? earthMaps.color ?? null : moonMaps.color ?? null}
                       normalMap={body === "earth" ? earthMaps.normal ?? null : null}
                       normalScale={body === "earth" ? new T.Vector2(0.13, 0.13) : undefined}
