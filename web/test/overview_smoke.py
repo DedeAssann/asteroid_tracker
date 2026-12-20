@@ -61,6 +61,7 @@ def run(browser, touch):
     expect(inspector.get_by_text("EARTH–MOON SEPARATION")).to_be_visible()
     expect(inspector).to_contain_text("384,400")
     nav.get_by_role("button", name="Focus").click()
+    page.wait_for_timeout(1250)  # let the camera transition finish before visual evidence
     capture(page, "moon-focus", touch)
     expect(page.get_by_text("No common verified epoch")).to_have_count(0)
     phase[0] = "object selection"
