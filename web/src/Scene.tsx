@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
+import { useSurfaceMaps, solarSurfaceTexture } from "./CelestialBody.tsx";
+import { Starfield } from "./Starfield.tsx";
 import * as T from "three";
 import {
   position,
@@ -100,44 +102,6 @@ function LunarTrail({
     </>
   );
 }
-const vertexShader = `
-#include <common>
-#include <logdepthbuf_pars_vertex>
-varying vec3 p;
-varying vec3 n;
-void main(){
- p=position;
- n=normalMatrix * normal;
- gl_Position=projectionMatrix * modelViewMatrix * vec4(position,1.);
- #include <logdepthbuf_vertex>
-}`;
-// Procedural illustrative material. No maps of real terrain.
-const fragmentShader = `
-#include <logdepthbuf_pars_fragment>
-varying vec3 p;
-varying vec3 n;
-uniform float sun;
-float rand(vec3 x){return fract(sin(dot(x,vec3(19.43,43.81,91.13)))*4171.71);}
-float noise(vec3 x){
- vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
- vec3 a=vec3(1.,0.,0.),b=a.yxz,c=a.yzx;
- return mix(mix(mix(rand(i),rand(i+a),f.x),mix(rand(i+b),rand(i+b+a),f.x),f.y),
- mix(mix(rand(i+c),rand(i+c+a),f.x),mix(rand(i+c+b),rand(i+c+b+a),f.x),f.y),f.z);
-}
-float terrain(vec3 x){return noise(x)*.52+noise(x*2.1)*.25+noise(x*4.3)*.14+noise(x*9.)*.09;}
-void main(){
- #include <logdepthbuf_fragment>
- vec3 N=normalize(n);
- float edge=pow(1.-clamp(N.z,0.,1.),2.);
- float h=terrain(p*4.);
- vec3 col=mix(vec3(.018,.19,.5),vec3(.11,.54,.56),smoothstep(.48,.53,h));
- col=mix(col,vec3(.74,.91,1.),smoothstep(.51,.73,terrain(p*vec3(5.,14.,6.))));
- col*=.08+max(0.,dot(N,normalize(vec3(-1.,.55,.48))));
- col+=vec3(.12,.65,1.)*edge;
- if(sun>0.)col=vec3(1.,.48+.55*h,.12+.5*h)+vec3(.1,.2,.26)*edge;
- gl_FragColor=vec4(col,1.);
-}`;
-
 function glow() {
   const c = document.createElement("canvas");
   c.height = c.width = 256;
@@ -155,44 +119,6 @@ function glow() {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 256);
   return new T.CanvasTexture(c);
-}
-
-function Field() {
-  const points = useMemo(() => {
-    let seed = 341;
-    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const xyz = [],
-      rgb = [];
-    for (let i = 0; i < 13000; i++) {
-      const a = rand() * Math.PI * 2,
-        z = 2 * rand() - 1,
-        r = Math.sqrt(1 - z * z),
-        v = rand() ** 3;
-      xyz.push(50 * r * Math.cos(a), 50 * z, 50 * r * Math.sin(a));
-      rgb.push(0.04 + 0.51 * v, 0.06 + 0.62 * v, 0.1 + 0.85 * v);
-    }
-    return [new Float32Array(xyz), new Float32Array(rgb)];
-  }, []);
-  return (
-    <points>
-      <bufferGeometry>
-        {points.map((a, i) => (
-          <bufferAttribute
-            key={i}
-            attach={i ? "attributes-color" : "attributes-position"}
-            args={[a, 3]}
-          />
-        ))}
-      </bufferGeometry>
-      <pointsMaterial
-        vertexColors
-        size={1.4}
-        sizeAttenuation={false}
-        transparent
-        opacity={0.8}
-      />
-    </points>
-  );
 }
 
 function Trail({
@@ -264,6 +190,10 @@ function World({
   const { camera, gl, invalidate } = useThree();
   const control = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const texture = useMemo(glow, []);
+  const earthMaps = useSurfaceMaps("earth");
+  const moonMaps = useSurfaceMaps("moon");
+  const sunTexture = useMemo(solarSurfaceTexture, []);
+  useEffect(() => () => { texture.dispose(); sunTexture?.dispose(); }, [texture, sunTexture]);
   const meshes = useRef<Partial<Record<Body, T.Mesh | null>>>({});
   const halos = useRef<Partial<Record<Body, T.Sprite | null>>>({});
   const targets = useRef<ScreenTarget[]>([]);
@@ -452,10 +382,10 @@ function World({
         minDistance={0.00001}
         maxDistance={radius * 15}
       />
-      <Field />
+      <Starfield />
       {display.guides && <axesHelper args={[0.4 * radius]} />}
-      <pointLight position={point("sun")} intensity={3} decay={0} />
-      <ambientLight intensity={0.44} />
+      <directionalLight position={point("sun")} intensity={2.3} />
+      <ambientLight intensity={0.055} />
       {display.trajectories && (
         <>
           {origin === "sun" && (
@@ -501,7 +431,7 @@ function World({
 
           return (
             <group key={body} position={point(body)}>
-              <sprite
+              {sun && <sprite
                 ref={(node) => {
                   halos.current[body] = node;
                 }}
@@ -509,13 +439,12 @@ function World({
               >
                 <spriteMaterial
                   map={texture}
-                  color={colors[body]}
-                  transparent
-                  opacity={sun ? 0.96 : 0.63}
+                  color="#ffbe67"
+                  transparent opacity={0.14}
                   blending={T.AdditiveBlending}
                   depthWrite={false}
                 />
-              </sprite>
+              </sprite>}
               {rock ? (
                 <mesh
                   ref={(node) => {
@@ -537,17 +466,21 @@ function World({
                   }}
                 >
                   <sphereGeometry args={[1, 56, 40]} />
-                  {body === "moon" ? (
-                    <meshStandardMaterial
-                      color="#c6d9ee"
-                      roughness={1}
-                      emissive="#1c2531"
+                  {sun ? (
+                    <meshBasicMaterial
+                      map={sunTexture ?? null} color="#ffe4a8"
+                      toneMapped={false}
                     />
                   ) : (
-                    <shaderMaterial
-                      uniforms={{ sun: { value: sun ? 1 : 0 } }}
-                      vertexShader={vertexShader}
-                      fragmentShader={fragmentShader}
+                    <meshStandardMaterial
+                      map={body === "earth" ? earthMaps.color ?? null : moonMaps.color ?? null}
+                      normalMap={body === "earth" ? earthMaps.normal ?? null : null}
+                      normalScale={body === "earth" ? new T.Vector2(0.13, 0.13) : undefined}
+                      color={body === "earth"
+                        ? earthMaps.color ? "#ffffff" : "#24659a"
+                        : moonMaps.color ? "#ffffff" : "#949494"}
+                      emissive="#000000" emissiveIntensity={0}
+                      metalness={0} roughness={body === "earth" ? 0.93 : 1}
                     />
                   )}
                 </mesh>
@@ -567,6 +500,11 @@ export default function Scene(props: Props) {
         frameloop="demand"
         dpr={[1, 2]}
         gl={{ antialias: true, logarithmicDepthBuffer: true }}
+        onCreated={({ gl }) => {
+          gl.outputColorSpace = T.SRGBColorSpace;
+          gl.toneMapping = T.ACESFilmicToneMapping;
+          gl.toneMappingExposure = 0.9;
+        }}
         camera={initialCamera}
         fallback={<p>3D rendering unavailable</p>}
       >
