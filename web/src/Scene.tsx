@@ -192,6 +192,7 @@ function World({
   const texture = useMemo(glow, []);
   const earthMaps = useSurfaceMaps("earth");
   const moonMaps = useSurfaceMaps("moon");
+  const sunMaps = useSurfaceMaps("sun");
   const sunTexture = useMemo(solarSurfaceTexture, []);
   const sunlightTarget = useMemo(() => new T.Object3D(), []);
   useEffect(() => () => { texture.dispose(); sunTexture?.dispose(); }, [texture, sunTexture]);
@@ -470,7 +471,8 @@ function World({
                   <sphereGeometry args={[1, 56, 40]} />
                   {sun ? (
                     <meshBasicMaterial
-                      map={sunTexture ?? null} color="#ffe4a8"
+                      map={sunMaps.color ?? sunTexture ?? null}
+                      color={sunMaps.color ? "#ffffff" : "#ffe4a8"}
                       toneMapped={false}
                     />
                   ) : (
