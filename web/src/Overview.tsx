@@ -3,6 +3,7 @@ import type { Entry } from "./catalogue.ts";
 import { resolveEpochs } from "./epochResolver.ts";
 import { loadOverview, type OverviewLoad, MAX_OVERVIEW_ENTRIES } from "./multiObject.ts";
 import { resolveMoonIndex, moonCoveredEpochs } from "./overviewMoon.ts";
+import type { SizeMode } from "./bodySizing.ts";
 import type { CameraAction, HoverInfo } from "./OverviewScene.tsx";
 import type { FrameMode } from "./overviewFraming.ts";
 import "./overview.css";
@@ -24,6 +25,7 @@ export function Overview({ entries, base, openSingle }: {
   const [selected, setSelected] = useState<string>();
   const [isolated, setIsolated] = useState(false);
   const [frameMode, setFrameMode] = useState<FrameMode>("near-earth");
+  const [sizeMode, setSizeMode] = useState<SizeMode>("enhanced");
   const [focus, setFocus] = useState<CameraAction>({ serial: 0 });
   const [restore, setRestore] = useState(0);
   const [search, setSearch] = useState("");
@@ -132,7 +134,7 @@ export function Overview({ entries, base, openSingle }: {
           focus={focus} restore={restore} mode={frameMode}
           showGuides={showGuides && stage === "detail"} showTrails={showTrails}
           moon={moon} showMoon={showMoon} showMoonPath={showMoonPath}
-          stage={stage} onHover={setHover} />
+          stage={stage} sizeMode={sizeMode} onHover={setHover} />
       </Suspense> : <div className="notice" role="status">
         {!inventory && !loadingError ? "Verifying catalogue datasets…" :
           loadingError ?? "No common verified epoch for two asteroids. Use the single-object inspector or acquire matching Horizons grids."}
@@ -232,6 +234,13 @@ export function Overview({ entries, base, openSingle }: {
           <button disabled={!epoch} className="atlas-return" onClick={returnOverview}>↶ &nbsp; Return to overview</button>
         </div>
         <div className="atlas-rail-footer">
+          <label className="atlas-size-control">Body scale
+            <select aria-label="Celestial body size mode" value={sizeMode}
+              onChange={event => setSizeMode(event.target.value as SizeMode)}>
+              <option value="enhanced">Enhanced visibility</option>
+              <option value="physical">Physical scale</option>
+            </select>
+          </label>
           <button aria-pressed={showGuides} onClick={() => setShowGuides(v => !v)}>LD reference guides <span>{showGuides ? "ON" : "OFF"}</span></button>
           <button aria-pressed={showTrails} onClick={() => setShowTrails(v => !v)}>Horizons trails <span>{showTrails ? "ON" : "OFF"}</span></button>
           <button aria-pressed={showMoon} onClick={() => setShowMoon(v => !v)}>Moon {moon ? "(301)" : "(unavailable)"} <span>{showMoon ? "ON" : "OFF"}</span></button>
@@ -343,6 +352,8 @@ export function Overview({ entries, base, openSingle }: {
         {rejected > 0 && <p>{rejected} epochs rejected because Earth reference states differ.</p>}
       </details>}
     </footer>}
-    <div className="atlas-disclosure">ENHANCED BODY SIZES · EARTH TEXTURE IS ILLUSTRATIVE · VERIFIED POSITIONS · TDB</div>
+    <div className="atlas-disclosure">{sizeMode === "enhanced"
+      ? "BODY SIZES ENHANCED FOR VISIBILITY · VERIFIED DISTANCES PRESERVED"
+      : "PHYSICAL RADII · VERIFIED DISTANCES PRESERVED"} · SURFACE ORIENTATION ILLUSTRATIVE · TDB</div>
   </main>;
 }
