@@ -707,3 +707,8 @@ input::-moz-range-progress {
   .multi-inspector p { margin: 5px 0; }
   .multi-timeline { width: calc(100vw - 2 * var(--inset)); }
 }
+
+/* Scientific view scale: actual sample coordinates, alternate camera origin. */
+.multi-frame-control { display: grid; gap: 5px; font-size: 11px; color: var(--muted); margin: 0 0 11px; }
+.multi-frame-control select { background: #070e20; border: 1px solid var(--edge);
+  color: var(--cyan); justify-content: flex-start; text-align: left; width: 100%; }
