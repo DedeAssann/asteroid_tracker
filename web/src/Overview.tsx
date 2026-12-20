@@ -221,9 +221,9 @@ export function Overview({ entries, base, openSingle }: {
           </details>
           <div className="atlas-provenance">
             <span className="atlas-eyebrow">VERIFIED DATASET</span>
-            <code title={selectedItem.sha256}>{abbreviate(selectedItem.sha256)}</code>
+            <code title={current.orbit.entry.sha256}>{abbreviate(current.orbit.entry.sha256)}</code>
           </div>
-          <button className="atlas-primary-action" onClick={() => openSingle(selectedItem)}>
+          <button className="atlas-primary-action" onClick={() => openSingle(current.orbit.entry)}>
             Open full analysis <span aria-hidden="true">↗</span>
           </button>
         </> : <p className="atlas-empty">No verified position for this selection at the current epoch.</p>}
