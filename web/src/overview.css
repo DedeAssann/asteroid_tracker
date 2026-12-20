@@ -365,3 +365,20 @@
 .atlas-object-tooltip strong { color: #edf6ff; font: 19px "Segoe UI",sans-serif;
   font-weight: 350; letter-spacing: -.02em; }
 .atlas-object-tooltip small { color: #95b0c9; font: 10px Consolas,monospace; }
+
+/* React-owned hover overlay: no Drei Html portals or nested DOM roots. */
+.atlas-pointer-card {
+  position: fixed; z-index: 18; pointer-events: none; user-select: none;
+  min-width: 185px; max-width: 215px;
+  padding: 11px 15px; border-radius: 12px;
+  border: 1px solid #aebfe163;
+  box-shadow: 0 12px 38px #000000a6, inset 0 1px #dcefff1e;
+  background: linear-gradient(140deg, #101d35f5, #080e1cf5);
+  backdrop-filter: blur(20px);
+  display: grid; gap: 5px;
+}
+.atlas-pointer-card strong {
+  color: #edf6ff; font: 19px "Segoe UI",sans-serif;
+  font-weight: 350; letter-spacing: -.02em;
+}
+.atlas-pointer-card small { color: #95b0c9; font: 10px Consolas, monospace; }
