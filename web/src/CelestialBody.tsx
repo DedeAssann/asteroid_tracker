@@ -122,9 +122,11 @@ export function CelestialBody({
     <mesh ref={visual} raycast={() => null}>
       <sphereGeometry args={[1, 96, 64]} />
       {isSun
-        ? <meshBasicMaterial map={maps.color ?? solarTexture ?? null}
+        ? <meshBasicMaterial key={maps.color ? "sun-atlas" : "sun-fallback"}
+            map={maps.color ?? solarTexture ?? null}
             color={maps.color ? "#ffffff" : "#ffe7ab"} toneMapped={false} />
         : <meshStandardMaterial
+          key={`${body}-${maps.color ? "textured" : "fallback"}-${maps.normal ? "normal" : "flat"}`}
           map={maps.color ?? null}
           normalMap={isEarth ? maps.normal ?? null : null}
           normalScale={isEarth ? new THREE.Vector2(0.13, 0.13) : undefined}
