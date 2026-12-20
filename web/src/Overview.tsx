@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSPropertie
 import type { Entry } from "./catalogue.ts";
 import { resolveEpochs } from "./epochResolver.ts";
 import { loadOverview, type OverviewLoad, MAX_OVERVIEW_ENTRIES } from "./multiObject.ts";
-import { resolveMoonIndex } from "./overviewMoon.ts";
+import { resolveMoonIndex, moonCoveredEpochs } from "./overviewMoon.ts";
 import type { CameraAction, HoverInfo } from "./OverviewScene.tsx";
 import type { FrameMode } from "./overviewFraming.ts";
 import "./overview.css";
@@ -37,6 +37,7 @@ export function Overview({ entries, base, openSingle }: {
   const [showTrails, setShowTrails] = useState(true);
   const [showMoon, setShowMoon] = useState(true);
   const [showMoonPath, setShowMoonPath] = useState(true);
+  const [moonEpochsOnly, setMoonEpochsOnly] = useState(true);
   const [immersive, setImmersive] = useState(false);
   const selectedRef = useRef<string | undefined>(undefined);
 
@@ -56,17 +57,17 @@ export function Overview({ entries, base, openSingle }: {
   const result = useMemo(() => resolveEpochs(inventory?.orbits ?? []), [inventory]);
   const testFixture = inventory?.orbits.some((orbit) =>
     orbit.data.limitations.includes("SYNTHETIC TEST FIXTURE ONLY"));
-  const epochs = result.epochs;
+  const allEpochs = result.epochs;
   const moonIndex = useMemo(() => resolveMoonIndex(inventory?.orbits ?? []), [inventory]);
+  const moonAvailableEpochs = useMemo(() => moonCoveredEpochs(allEpochs, moonIndex),
+    [allEpochs, moonIndex]);
+  const lunarFiltered = moonEpochsOnly && showMoon && moonAvailableEpochs.length > 0;
+  const epochs = lunarFiltered ? moonAvailableEpochs : allEpochs;
 
   const max = Math.max(0, epochs.length - 1);
   const epoch = epochs[Math.min(at, max)];
   const moon = epoch ? moonIndex.epochs.get(epoch.jd) : undefined;
-  useEffect(() => {
-    if (!inventory) return;
-    const withMoon = epochs.findIndex(e => moonIndex.epochs.has(e.jd));
-    if (withMoon > 0) setAt(withMoon);
-  }, [inventory, epochs, moonIndex]);
+  useEffect(() => { setAt(0); setPlaying(false); }, [lunarFiltered]);
   useEffect(() => {
     if (!epoch) return;
     if (!selectedRef.current) {
@@ -235,6 +236,12 @@ export function Overview({ entries, base, openSingle }: {
           <button aria-pressed={showTrails} onClick={() => setShowTrails(v => !v)}>Horizons trails <span>{showTrails ? "ON" : "OFF"}</span></button>
           <button aria-pressed={showMoon} onClick={() => setShowMoon(v => !v)}>Moon {moon ? "(301)" : "(unavailable)"} <span>{showMoon ? "ON" : "OFF"}</span></button>
           <button aria-pressed={showMoonPath} onClick={() => setShowMoonPath(v => !v)}>Moon Horizons arc <span>{showMoonPath ? "ON" : "OFF"}</span></button>
+          <button aria-pressed={lunarFiltered} disabled={!moonAvailableEpochs.length}
+            onClick={() => setMoonEpochsOnly(v => !v)}>
+            Moon-verified epochs <span>{lunarFiltered ? "ON" : "OFF"}</span>
+          </button>
+          {lunarFiltered && <p className="atlas-empty">{moonAvailableEpochs.length} verified Moon epochs
+            shared with asteroids. Other epochs are hidden, not interpolated.</p>}
           {!moon && <p className="atlas-empty">No verified Moon position at this JD. No synthetic orbit displayed.</p>}
         </div>
       </>}
@@ -325,7 +332,7 @@ export function Overview({ entries, base, openSingle }: {
         </select>
       </div>
       <div className="atlas-time-foot">
-        <span>EXACT VERIFIED EPOCHS · NO EXTRAPOLATION</span>
+        <span>{lunarFiltered ? "MOON + ASTEROID EXACT EPOCHS" : "EXACT VERIFIED EPOCHS"} · NO EXTRAPOLATION</span>
         <span>{frameMode === "near-earth" ? "EARTH-CENTERED" : "SUN-CENTERED"} · J2000 ECLIPTIC</span>
       </div>
       {inventory && (errors > 0 || inventory.omitted > 0) && <details className="atlas-warnings">
