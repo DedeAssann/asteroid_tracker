@@ -429,3 +429,33 @@ preserving the user's prior overview view. Text-based asteroid selection,
 keyboard-operated controls and touch selection remain available. Timeline
 dates are displayed as **TDB** from the original Horizons sample calendar
 strings; they are not silently converted to UTC.
+
+### v0.5 — two-stage interface and default Moon
+
+**Home** is a quiet, immersive scene: one visual introduction and explicit
+actions for **Explore Earth encounters** or **Explore orbital context**.
+The detailed scientific menus and timeline are available only in the exploration
+stage. Object index and inspector panels start folded in exploration mode
+and can be expanded independently.
+
+**Encounter detail** uses an Earth-centered viewpoint with 1, 3 and 5 LD
+distance guides enabled initially, plus all visible verified close-approach
+asteroid samples. **Orbital context** uses a Sun-centered view with a 1 AU
+reference guide. The same dataset, physical positions, and exact TDB epoch
+are used in both modes.
+
+The Earth globe uses a locally bundled geographic texture with real continents;
+its surface appearance and fixed orientation are **illustrative, not a
+time-accurate Earth rotation model**. Visible Earth, Moon and asteroid
+glyph sizes are enlarged to remain legible on screen.
+
+Moon (301) and its Horizons path default to on, **only when a verified Moon
+ephemeris matches the displayed shared TDB epoch**. The multi-object loader
+can reuse a validated independent Earth/Moon arc from another selected Horizons
+export when its JD epochs coincide. Moon source conflicts reject the affected
+epoch instead of silently choosing a position. Without validated lunar data,
+the UI reports Moon unavailable and never constructs a synthetic orbit.
+
+The Moon's independent arc is a sequence of Horizons samples; lines only
+connect those samples. A 1 LD reference ring remains a schematic distance
+guide and must not be presented as the Moon's true orbit.
