@@ -37,9 +37,8 @@ These assets are kept separate from the NASA/JPL data pipeline; the imagery
 does not determine the position or orientation of Earth. The earlier bundled
 `earth-globe.jpg` remains as a legacy asset but is no longer loaded.
 
-The Moon uses the already bundled 1024-pixel surface map. While appropriate for
-the normal on-screen glyph, it does *not* contain 4K crater detail; users should
-not mistake upscaling for higher source resolution.
+The Moon now defaults to a sourced, 2048 × 1024 surface texture (2K). It is
+not a 4K orbital observation, and visual surface orientation remains fixed.
 
 The Sun uses a deterministic, original, procedurally generated photosphere.
 It is an artistic surface visualization, *not* an actual solar observation.
@@ -65,3 +64,33 @@ The background stars are seeded decorative points, not catalogued astronomical
 objects. Their magnitudes and placements are not used in scientific analysis.
 No accurate Earth axial orientation, lunar libration, atmospheric dynamics,
 solar physics, occlusion/eclipses or real-time imagery is claimed.
+
+## Higher-resolution Moon and Sun maps (CC BY 4.0)
+
+The current runtime uses:
+
+- `moon-surface-2k.jpg` — sourced unchanged from Solar System Scope's
+  [2k_moon.jpg](https://www.solarsystemscope.com/textures/download/2k_moon.jpg).
+  Original reference copy:
+  https://github.com/ryh842487118-bot/orbit/blob/main/assets/moon.jpg
+  (Git blob `8a1de866732c0ca71d082e7a0c40bd111c9d0f56`).
+- `sun-surface-2k.jpg` — sourced unchanged from Solar System Scope's
+  [2k_sun.jpg](https://www.solarsystemscope.com/textures/download/2k_sun.jpg).
+  Original reference copy:
+  https://github.com/ryh842487118-bot/orbit/blob/main/assets/sun.jpg
+  (Git blob `9d787d85bb457aa5d6f1e4cacbd09bb187907e53`).
+
+**Credit:** Solar System Scope — https://www.solarsystemscope.com/textures/
+**License:** Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+These textures are redistributed without edits. Solar System Scope states that
+the maps draw on NASA imagery and planetary data, with visual reconstruction
+or adjustments; they are **not** to be mistaken for an unmodified NASA
+observation of the target at the selected JPL epoch. The project is not
+endorsed by Solar System Scope. Any future modifications must be marked and
+preserve attribution.
+
+The earlier `moon-surface.jpg` remains as an unused lower-resolution legacy
+asset. The runtime defaults to the licensed 2K map. A procedural Sun texture
+remains available as a deterministic fallback if the 2K map cannot load.
