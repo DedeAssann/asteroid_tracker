@@ -253,7 +253,7 @@ export function Overview({ entries, base, openSingle }: {
           <p>{moonSelected ? "COMMAND 301" : "SPK " + (selectedItem?.spkid ?? "—")}
             <span className="atlas-separator">/</span> NASA/JPL Horizons</p>
         </div>
-        {moonSelected ? <>
+        {moonSelected && moon ? <>
           <div className="atlas-readout-feature">
             <span>EARTH–MOON SEPARATION</span>
             <strong>{display(moon.sample.earth_moon_km, 0)}<small> km</small></strong>
