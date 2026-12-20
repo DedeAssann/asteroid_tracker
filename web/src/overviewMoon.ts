@@ -2,7 +2,6 @@
  * Independent arc is real JPL Horizons Earth/Moon data sampled separately
  * from the short NEO trajectory. It is never treated as a synthetic orbit.
  */
-import type { Dataset } from "./data.ts";
 import { canonicalJD, canonicalNumber, type VerifiedOrbit } from "./epochResolver.ts";
 import type { LunarData } from "./lunar.ts";
 export type MoonSample = LunarData["samples"][number];
