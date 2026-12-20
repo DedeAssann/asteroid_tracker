@@ -1,8 +1,14 @@
 """Desktop and touch smoke tests against generated SYNTHETIC fixtures."""
 import os
+from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 URL = os.getenv("EXPLORER_URL", "http://127.0.0.1:4173/asteroid_tracker/")
+CAPTURES = Path("web/test/visual-captures")
+CAPTURES.mkdir(parents=True, exist_ok=True)
+
+def capture(page, name, touch):
+    page.screenshot(path=str(CAPTURES / ("mobile-" if touch else "desktop-") + name + ".png"))
 
 def run(browser, touch):
     page = browser.new_page(viewport={"width": 390, "height": 844} if touch
@@ -11,8 +17,10 @@ def run(browser, touch):
     errors = []
     phase = ["page-load"]
     page.on("pageerror", lambda e: errors.append(f"{phase[0]}: {e}\n{e.stack}"))
-    texture = page.request.get(URL + "textures/earth-globe.jpg")
+    texture = page.request.get(URL + "textures/earth-day-4k.jpg")
     assert texture.ok and "image/jpeg" in texture.headers.get("content-type", ""), "Bundled Earth globe texture unavailable"
+    normal_texture = page.request.get(URL + "textures/earth-normal-2k.jpg")
+    assert normal_texture.ok and "image/jpeg" in normal_texture.headers.get("content-type", ""), "Bundled Earth normal texture unavailable"
     moon_texture = page.request.get(URL + "textures/moon-surface.jpg")
     assert moon_texture.ok and "image/jpeg" in moon_texture.headers.get("content-type", ""), "Bundled Moon texture unavailable"
     page.goto(URL)
@@ -20,6 +28,8 @@ def run(browser, touch):
     expect(page.get_by_role("region", name="Explorer introduction")).to_be_visible(timeout=20000)
     expect(page.get_by_role("region", name="Asteroid selection")).to_have_count(0)
     expect(page.get_by_role("button", name="Explore Earth encounters")).to_be_visible()
+    page.wait_for_timeout(650)
+    capture(page, "home", touch)
     page.get_by_role("button", name="Explore Earth encounters").click()
     nav = page.get_by_role("region", name="Asteroid selection")
     expect(nav).to_be_visible(timeout=10000)
@@ -27,6 +37,13 @@ def run(browser, touch):
     expect(nav.get_by_role("button", name="Expand object list")).to_have_attribute("aria-expanded", "false")
     nav.get_by_role("button", name="Expand object list").click()
     expect(nav).to_contain_text("2 objects")
+    capture(page, "encounter-enhanced", touch)
+    size_picker = nav.get_by_label("Celestial body size mode")
+    expect(size_picker).to_have_value("enhanced")
+    size_picker.select_option("physical")
+    expect(size_picker).to_have_value("physical")
+    capture(page, "encounter-physical", touch)
+    size_picker.select_option("enhanced")
     expect(nav.get_by_role("button", name="Moon Horizons arc")).to_have_attribute("aria-pressed", "true")
     expect(nav.get_by_role("button", name="LD reference guides")).to_have_attribute("aria-pressed", "true")
     expect(nav).not_to_contain_text("No verified Moon position")
@@ -42,6 +59,7 @@ def run(browser, touch):
     expect(inspector.get_by_text("EARTH–MOON SEPARATION")).to_be_visible()
     expect(inspector).to_contain_text("384,400")
     nav.get_by_role("button", name="Focus").click()
+    capture(page, "moon-focus", touch)
     expect(page.get_by_text("No common verified epoch")).to_have_count(0)
     phase[0] = "object selection"
     second = nav.get_by_role("button", name="SYNTHETIC TEST 900002")
@@ -52,6 +70,7 @@ def run(browser, touch):
     )
     phase[0] = "orbital context toggle"
     page.get_by_role("button", name="Orbital context").click()
+    capture(page, "orbital-context", touch)
     expect(page.get_by_role("button", name="Orbital context")).to_have_attribute(
         "aria-pressed", "true"
     )
