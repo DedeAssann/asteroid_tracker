@@ -27,7 +27,19 @@ def run(browser, touch):
     expect(nav).to_contain_text("2 objects")
     expect(nav.get_by_role("button", name="Moon Horizons arc")).to_have_attribute("aria-pressed", "true")
     expect(nav.get_by_role("button", name="LD reference guides")).to_have_attribute("aria-pressed", "true")
-    expect(nav).to_contain_text("No verified Moon position")
+    expect(nav).not_to_contain_text("No verified Moon position")
+    moon_item = nav.locator(".atlas-object-item").filter(has_text="Moon")
+    expect(moon_item).to_be_visible()
+    phase[0] = "Moon selection, focus and inspector"
+    moon_item.click()
+    expect(moon_item).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("complementary", name="Selected asteroid details").get_by_role(
+        "button", name="Expand inspector"
+    ).click()
+    inspector = page.get_by_role("complementary", name="Selected asteroid details")
+    expect(inspector.get_by_text("EARTH–MOON SEPARATION")).to_be_visible()
+    expect(inspector).to_contain_text("384,400")
+    nav.get_by_role("button", name="Focus").click()
     expect(page.get_by_text("No common verified epoch")).to_have_count(0)
     phase[0] = "object selection"
     second = nav.get_by_role("button", name="SYNTHETIC TEST 900002")
