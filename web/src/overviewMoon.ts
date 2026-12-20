@@ -1,0 +1,63 @@
+/** Moon ephemerides for exact shared TDB epochs.
+ * Independent arc is real JPL Horizons Earth/Moon data sampled separately
+ * from the short NEO trajectory. It is never treated as a synthetic orbit.
+ */
+import type { Dataset } from "./data.ts";
+import { canonicalJD, canonicalNumber, type VerifiedOrbit } from "./epochResolver.ts";
+import type { LunarData } from "./lunar.ts";
+export type MoonSample = LunarData["samples"][number];
+export type VerifiedMoon = {
+  source: "synchronized" | "independent";
+  sample: MoonSample;
+  designation: string;
+  track: MoonSample[];
+};
+export type MoonIndex = {
+  epochs: Map<string, VerifiedMoon>;
+  conflicts: string[];
+  sourceCount: number;
+};
+
+type Candidate = VerifiedMoon;
+
+function consistent(a: MoonSample, b: MoonSample): boolean {
+  return a.geocentric_km.every((x, i) =>
+    canonicalNumber(x) === canonicalNumber(b.geocentric_km[i]));
+}
+
+export function resolveMoonIndex(orbits: VerifiedOrbit[]): MoonIndex {
+  const candidates = new Map<string, Candidate[]>();
+  let sourceCount = 0;
+  for (const orbit of orbits) {
+    const lunar = orbit.data.lunar;
+    if (!lunar) continue; // no Moon data, no drawn Moon
+    sourceCount++;
+    function add(samples: MoonSample[], source: VerifiedMoon["source"]) {
+      for (const sample of samples) {
+        const epoch = canonicalJD(sample.jd_tdb);
+        const row = candidates.get(epoch) ?? [];
+        row.push({
+          sample, source,
+          designation: orbit.data.designation,
+          track: samples,
+        });
+        candidates.set(epoch, row);
+      }
+    }
+    // Prefer verified synchronized data when both are available.
+    add(lunar.samples, "synchronized");
+    if (lunar.independent_arc) add(lunar.independent_arc.samples, "independent");
+  }
+  const epochs = new Map<string, VerifiedMoon>();
+  const conflicts: string[] = [];
+  for (const [jd, entries] of candidates) {
+    if (entries.some(candidate => !consistent(candidate.sample, entries[0].sample))) {
+      conflicts.push(jd);
+      continue; // no arbitrary selection from inconsistent ephemerides
+    }
+    entries.sort((a, b) => Number(a.source === "independent") -
+      Number(b.source === "independent") || a.designation.localeCompare(b.designation));
+    epochs.set(jd, entries[0]);
+  }
+  return { epochs, conflicts, sourceCount };
+}
