@@ -18,19 +18,25 @@ def run(browser, touch):
     second = nav.get_by_role("button", name="SYNTHETIC TEST 900002")
     second.click()
     expect(second).to_have_attribute("aria-pressed", "true")
-    view = page.get_by_label("Overview viewing scale")
-    expect(view).to_have_value("near-earth")
-    view.select_option("heliocentric")
-    expect(page.locator(".multi-timeline")).to_contain_text("Sun-centered display")
-    view.select_option("near-earth")
-    expect(page.locator(".multi-timeline")).to_contain_text("Earth-centered display")
+    expect(page.locator(".atlas-hero h1")).to_be_visible()
+    expect(page.get_by_role("button", name="Encounter detail")).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    page.get_by_role("button", name="Orbital context").click()
+    expect(page.get_by_role("button", name="Orbital context")).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    page.get_by_role("button", name="Encounter detail").click()
+    expect(page.get_by_role("button", name="Encounter detail")).to_have_attribute(
+        "aria-pressed", "true"
+    )
     epoch = page.get_by_label("Shared TDB epoch")
     epoch.fill("5")
     expect(epoch).to_have_value("5")
     isolate = nav.get_by_role("button", name="Isolate")
     isolate.click()
     expect(nav.get_by_role("button", name="Show all")).to_have_attribute("aria-pressed", "true")
-    nav.get_by_role("button", name="Focus", exact=True).click()
+    nav.get_by_role("button", name="Focus").click()
     nav.get_by_role("button", name="Return to overview").click()
     expect(nav.get_by_role("button", name="Isolate")).to_have_attribute("aria-pressed", "false")
     page.get_by_role("button", name="Single-object inspector").click()
