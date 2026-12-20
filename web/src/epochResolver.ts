@@ -72,7 +72,7 @@ export function resolveEpochs(orbits: VerifiedOrbit[]): EpochResult {
     }
     epochs.push({ jd, objects, earth: [earth[0], earth[1], earth[2]] });
   }
-  epochs.sort((a, b) => a.jd.length - b.jd.length || a.jd.localeCompare(b.jd));
+  epochs.sort((a, b) => a.jd.localeCompare(b.jd));
   return { epochs, rejectedEarthEpochs, skipped };
 }
 
@@ -87,7 +87,7 @@ export function canonicalNumber(value: string): string {
   const all = integer + fractional;
   const significant = all.replace(/^0+/, "") || "0";
   if (significant === "0") return "0";
-  const exponent10 = Number(exponent) - fractional.length + (all.length - all.replace(/^0+/, "").length);
+  const exponent10 = Number(exponent) - fractional.length;
   // Normalize fractional trailing zeros without losing precision.
   const compact = significant.replace(/0+$/, "");
   return sign + compact + "e" + (exponent10 + significant.length - compact.length);
