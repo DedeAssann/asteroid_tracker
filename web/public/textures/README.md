@@ -40,8 +40,9 @@ does not determine the position or orientation of Earth. The earlier bundled
 The Moon now defaults to a sourced, 2048 × 1024 surface texture (2K). It is
 not a 4K orbital observation, and visual surface orientation remains fixed.
 
-The Sun uses a deterministic, original, procedurally generated photosphere.
-It is an artistic surface visualization, *not* an actual solar observation.
+The Sun prefers a licensed 2K geographic-style surface reconstruction and
+falls back to a deterministic procedural texture if that map cannot load.
+Neither is an epoch-specific solar observation.
 
 The surface maps are interpreted in sRGB; the Earth normal map is linear.
 The materials for Earth and Moon do not emit light and are lit by the Sun's
