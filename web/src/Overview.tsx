@@ -1,13 +1,15 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { Entry } from "./catalogue.ts";
 import { resolveEpochs } from "./epochResolver.ts";
 import { loadOverview, type OverviewLoad, MAX_OVERVIEW_ENTRIES } from "./multiObject.ts";
 import type { CameraAction } from "./OverviewScene.tsx";
 import type { FrameMode } from "./overviewFraming.ts";
+import "./overview.css";
 
 const OverviewScene = lazy(() => import("./OverviewScene.tsx"));
 const display = (x: string, digits = 2) =>
   Number(x).toLocaleString("en-US", { maximumFractionDigits: digits });
+const abbreviate = (sha: string) => sha.slice(0, 12) + "…";
 
 export function Overview({ entries, base, openSingle }: {
   entries: Entry[];
@@ -23,9 +25,20 @@ export function Overview({ entries, base, openSingle }: {
   const [focus, setFocus] = useState<CameraAction>({ serial: 0 });
   const [restore, setRestore] = useState(0);
   const [search, setSearch] = useState("");
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(4);
+  const [showGuides, setShowGuides] = useState(true);
+  const [showTrails, setShowTrails] = useState(true);
+  const [immersive, setImmersive] = useState(false);
+  const selectedRef = useRef<string | undefined>(undefined);
+
   useEffect(() => {
     const controller = new AbortController();
     setInventory(undefined);
+    setLoadingError(undefined);
     loadOverview(base, entries, controller.signal)
       .then(setInventory)
       .catch((error: unknown) => {
@@ -39,108 +52,224 @@ export function Overview({ entries, base, openSingle }: {
   const testFixture = inventory?.orbits.some((orbit) =>
     orbit.data.limitations.includes("SYNTHETIC TEST FIXTURE ONLY"));
   const epochs = result.epochs;
-  const epoch = epochs[Math.min(at, Math.max(0, epochs.length - 1))];
+  const max = Math.max(0, epochs.length - 1);
+  const epoch = epochs[Math.min(at, max)];
   useEffect(() => {
     if (!epoch) return;
-    // Initialize once. Keep an existing selection even if it is unavailable
-    // at a later epoch; never silently replace the user's chosen object.
-    if (!selected) setSelected(epoch.objects[0].orbit.entry.spkid);
-  }, [epoch, selected]);
-  const current = epoch?.objects.find((item) => item.orbit.entry.spkid === selected);
-  const visible = epoch?.objects.filter((o) =>
+    if (!selectedRef.current) {
+      selectedRef.current = epoch.objects[0].orbit.entry.spkid;
+      setSelected(selectedRef.current);
+    }
+  }, [epoch]);
+  const current = epoch?.objects.find(item => item.orbit.entry.spkid === selected);
+  const visible = epoch?.objects.filter(o =>
     o.orbit.entry.designation.toLowerCase().includes(search.toLowerCase()) ||
     o.orbit.entry.spkid.includes(search)) ?? [];
+  const fallback = inventory?.orbits.find(o => o.entry.spkid === selected)?.entry
+    ?? entries.find(e => e.spkid === selected) ?? entries[0];
+  const choose = (spkid: string) => { selectedRef.current = spkid; setSelected(spkid); };
+  const seek = (next: number) => setAt(Math.max(0, Math.min(max, next)));
   const focusSelected = () => {
-    if (current) setFocus((s) => ({ target: current.orbit.entry.spkid, serial: s.serial + 1 }));
+    if (current) setFocus(s => ({ target: current.orbit.entry.spkid, serial: s.serial + 1 }));
   };
   const returnOverview = () => {
     setIsolated(false);
-    setRestore((n) => n + 1);
+    setRestore(n => n + 1);
   };
-  return <main className="multi-explorer">
+
+  useEffect(() => {
+    if (!playing || !epoch || at >= max) { if (at >= max) setPlaying(false); return; }
+    const timer = window.setInterval(() => {
+      setAt(value => Math.min(value + 1, max));
+    }, 1000 / speed);
+    return () => window.clearInterval(timer);
+  }, [playing, speed, at, max, epoch]);
+
+  useEffect(() => {
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (immersive) setImmersive(false);
+      else if (isolated || focus.serial) returnOverview();
+    };
+    document.addEventListener("keydown", keyboard);
+    return () => document.removeEventListener("keydown", keyboard);
+  }, [immersive, isolated, focus]);
+
+  const selectedItem = current?.orbit.entry;
+  const date = epoch?.objects[0].sample.calendar_tdb ?? "";
+  const coverage = epoch ? epoch.objects.length : 0;
+  const rejected = result.rejectedEarthEpochs.length;
+  const errors = (inventory?.failed.length ?? 0) + result.skipped.length + rejected;
+
+  return <main className={"atlas multi-explorer" + (immersive ? " atlas-immersive" : "")}>
     <div className="universe">
-      {epoch ? <Suspense fallback={<div className="notice">Preparing overview…</div>}>
+      {epoch ? <Suspense fallback={<div className="notice">Preparing verified scene…</div>}>
         <OverviewScene epoch={epoch} selected={selected} isolated={isolated}
-          onSelect={setSelected} focus={focus} restore={restore} mode={frameMode}/>
+          onSelect={choose} focus={focus} restore={restore} mode={frameMode}
+          showGuides={showGuides} showTrails={showTrails} />
       </Suspense> : <div className="notice" role="status">
         {!inventory && !loadingError ? "Verifying catalogue datasets…" :
           loadingError ?? "No common verified epoch for two asteroids. Use the single-object inspector or acquire matching Horizons grids."}
       </div>}
     </div>
-    <header>
-      <span className="multi-brand">◎ ORBIT <b>EXPLORER</b></span>
-      <small>v0.5 · VERIFIED MULTI-OBJECT OVERVIEW</small>
-      <span className="badge">{testFixture ? "SYNTHETIC TEST FIXTURE" : "JPL HORIZONS"}</span>
-      <button className="utility glass" onClick={() => openSingle(
-        current?.orbit.entry ?? entries[0])}>Single-object inspector</button>
+
+    <header className="atlas-header">
+      <div className="atlas-brand" aria-label="Orbit Explorer">
+        <span className="atlas-mark" aria-hidden="true">◇</span>
+        <span>ORBIT<span className="atlas-word-accent">EXPLORER</span></span>
+        <span className="atlas-version">/ 0.5</span>
+      </div>
+      <nav className="atlas-navigation" aria-label="Viewing mode">
+        <button className={frameMode === "heliocentric" ? "atlas-tab active" : "atlas-tab"}
+          aria-pressed={frameMode === "heliocentric"}
+          onClick={() => setFrameMode("heliocentric")}>Orbital context</button>
+        <button className={frameMode === "near-earth" ? "atlas-tab active" : "atlas-tab"}
+          aria-pressed={frameMode === "near-earth"}
+          onClick={() => setFrameMode("near-earth")}>Encounter detail</button>
+      </nav>
+      <div className="atlas-header-right">
+        <span className="atlas-source"><i aria-hidden="true" />
+          {testFixture ? "SYNTHETIC TEST FIXTURE" : "JPL HORIZONS VERIFIED"}</span>
+        <button className="atlas-icon-button" aria-label="Toggle immersive mode"
+          aria-pressed={immersive} onClick={() => setImmersive(v => !v)}
+          title="Toggle immersive mode">⛶</button>
+        <button className="atlas-open-inspector" onClick={() => openSingle(fallback)}>
+          Single-object inspector <span aria-hidden="true">↗</span>
+        </button>
+      </div>
     </header>
-    <section className="multi-nav glass" aria-label="Asteroid selection">
-      <h3>Overview <small>· {epoch?.objects.length ?? 0} objects</small></h3>
-      <label className="multi-frame-control">Viewing scale
-        <select aria-label="Overview viewing scale" value={frameMode}
-          onChange={event => setFrameMode(event.target.value as FrameMode)}>
-          <option value="near-earth">Near-Earth detail</option>
-          <option value="heliocentric">Heliocentric context</option>
-        </select>
-      </label>
-      <input type="search" aria-label="Filter visible asteroids" placeholder="Search designation or SPK"
-        value={search} onChange={(e) => setSearch(e.target.value)}/>
-      <div className="multi-list">
-        {visible.map(({ orbit }) => <button key={orbit.entry.spkid}
-          aria-pressed={selected === orbit.entry.spkid}
-          onClick={() => setSelected(orbit.entry.spkid)}>
-          <span className="multi-dot" /> {orbit.entry.designation}
-          <small>SPK {orbit.entry.spkid}</small>
-        </button>)}
+
+    <section className="atlas-hero" aria-label="Explorer introduction">
+      <p className="atlas-eyebrow"><span className="atlas-emblem">✦</span> SCIENTIFIC ORBITAL ATLAS <span className="atlas-slim-rule" /></p>
+      <h1>{frameMode === "near-earth" ? <>Closer than <em>you think.</em></> : <>An atlas of <em>motion.</em></>}</h1>
+      <p>{frameMode === "near-earth"
+        ? "Explore verified close approaches, at their actual positions and epochs."
+        : "See where verified objects move around the Sun. Sampled encounters are not full orbital solutions."}</p>
+      <div className="atlas-hero-metrics">
+        <span><b>{coverage.toString().padStart(2, "0")}</b> OBJECTS</span>
+        <span><b>{epochs.length}</b> SHARED EPOCHS</span>
+        <span><b>TDB</b> TIME STANDARD</span>
       </div>
-      {epoch && visible.length === 0 && <small>No objects match the filter.</small>}
-      <div className="multi-actions">
-        <button disabled={!current} onClick={() => setIsolated((v) => !v)}
-          aria-pressed={isolated}>{isolated ? "Show all" : "Isolate"}</button>
-        <button disabled={!current} onClick={focusSelected}>Focus</button>
-        <button onClick={returnOverview} disabled={!epoch}>Return to overview</button>
-      </div>
-      <small>Markers are screen-size symbols, not physical diameters. No object positions are displaced. At solar-system scale, close approaches may overlap visually; use Near-Earth detail to resolve them.</small>
     </section>
-    <aside className="multi-inspector glass" aria-label="Selected asteroid details">
-      <h3>{current?.orbit.entry.designation ?? "No selection"}</h3>
-      {current ? <>
-        <small>SPK {current.orbit.entry.spkid} · NASA/JPL Horizons</small>
-        <h4>Heliocentric position · km</h4>
-        {current.sample.asteroid.map((value, i) =>
-          <p key={i}><span>{"XYZ"[i]}</span><strong>{display(value)}</strong></p>)}
-        <h4>Earth-relative values</h4>
-        <p><span>Distance</span><strong>{display(current.sample.distance_km)} km</strong></p>
-        <p><span>Relative speed</span><strong>{display(current.sample.relative_speed_km_s, 4)} km/s</strong></p>
-        <p><span>Dataset</span><code title={current.orbit.entry.sha256}>{current.orbit.entry.sha256.slice(0, 14)}…</code></p>
-        <button onClick={() => openSingle(current.orbit.entry)}>Full scientific inspector</button>
-      </> : <p>No position available at this verified epoch.</p>}
+
+    <section className={"atlas-rail" + (panelOpen ? "" : " folded")} aria-label="Asteroid selection">
+      <div className="atlas-rail-head">
+        <div><span className="atlas-eyebrow">01 / OBJECT INDEX</span>
+          {panelOpen && <h2>Objects <small>· {coverage} objects</small></h2>}</div>
+        <button className="atlas-icon-button" aria-label={panelOpen ? "Collapse object list" : "Expand object list"}
+          aria-expanded={panelOpen} onClick={() => setPanelOpen(v => !v)}>
+          {panelOpen ? "‹" : "›"}</button>
+      </div>
+      {panelOpen && <>
+        <label className="atlas-search-wrap">
+          <span className="sr-only">Filter visible asteroids</span>
+          <span aria-hidden="true">⌕</span>
+          <input type="search" aria-label="Filter visible asteroids" placeholder="Search designation or SPK"
+            value={search} onChange={event => setSearch(event.target.value)} />
+        </label>
+        <div className="atlas-object-list">
+          {visible.map(({ orbit, sample }) => <button key={orbit.entry.spkid}
+            className={"atlas-object-item" + (selected === orbit.entry.spkid ? " selected" : "")}
+            aria-pressed={selected === orbit.entry.spkid} onClick={() => choose(orbit.entry.spkid)}>
+            <span className="atlas-object-dot" aria-hidden="true"/>
+            <span className="atlas-object-name">{orbit.entry.designation}
+              <small>SPK {orbit.entry.spkid}</small></span>
+            <span className="atlas-object-distance">{display(String(Number(sample.distance_km) / 384400), 2)}<small>LD</small></span>
+          </button>)}
+          {epoch && !visible.length && <p className="atlas-empty">No objects match the filter.</p>}
+        </div>
+        <div className="atlas-object-controls">
+          <button disabled={!current} aria-pressed={isolated} onClick={() => setIsolated(v => !v)}>
+            {isolated ? "Show all" : "Isolate"}</button>
+          <button disabled={!current} onClick={focusSelected}>Focus ↗</button>
+          <button disabled={!epoch} className="atlas-return" onClick={returnOverview}>↶ &nbsp; Return to overview</button>
+        </div>
+        <div className="atlas-rail-footer">
+          <button aria-pressed={showGuides} onClick={() => setShowGuides(v => !v)}>Reference guides <span>{showGuides ? "ON" : "OFF"}</span></button>
+          <button aria-pressed={showTrails} onClick={() => setShowTrails(v => !v)}>Horizons trails <span>{showTrails ? "ON" : "OFF"}</span></button>
+        </div>
+      </>}
+    </section>
+
+    <aside className={"atlas-inspector" + (inspectorOpen ? "" : " folded")} aria-label="Selected asteroid details">
+      <div className="atlas-inspector-title">
+        <span className="atlas-eyebrow">02 / OBJECT TELEMETRY</span>
+        <button className="atlas-icon-button" aria-label={inspectorOpen ? "Collapse inspector" : "Expand inspector"}
+          aria-expanded={inspectorOpen} onClick={() => setInspectorOpen(v => !v)}>{inspectorOpen ? "›" : "‹"}</button>
+      </div>
+      {inspectorOpen && <>
+        <div className="atlas-inspector-heading">
+          <span className="atlas-inspector-ident">SELECTED BODY</span>
+          <h2>{selectedItem?.designation ?? "No selection"}</h2>
+          <p>SPK {selectedItem?.spkid ?? "—"} <span className="atlas-separator">/</span> NASA/JPL Horizons</p>
+        </div>
+        {current ? <>
+          <div className="atlas-readout-feature">
+            <span>EARTH SEPARATION</span>
+            <strong>{display(current.sample.distance_km, 0)}<small> km</small></strong>
+            <p>{display(String(Number(current.sample.distance_km) / 384400), 3)} LD · sampled state</p>
+          </div>
+          <div className="atlas-data-grid">
+            <div><span>RELATIVE SPEED</span><strong>{display(current.sample.relative_speed_km_s, 3)}</strong><small>km/s</small></div>
+            <div><span>JD TDB</span><strong>{epoch.jd}</strong><small>exact sample epoch</small></div>
+          </div>
+          <details className="atlas-coordinates" open={detailsOpen}
+            onToggle={event => setDetailsOpen(event.currentTarget.open)}>
+            <summary>Heliocentric coordinates <span>KM</span></summary>
+            {current.sample.asteroid.map((value, i) =>
+              <div key={i}><span>{"XYZ"[i]}</span><strong>{display(value)}</strong></div>)}
+          </details>
+          <div className="atlas-provenance">
+            <span className="atlas-eyebrow">VERIFIED DATASET</span>
+            <code title={selectedItem.sha256}>{abbreviate(selectedItem.sha256)}</code>
+          </div>
+          <button className="atlas-primary-action" onClick={() => openSingle(selectedItem)}>
+            Open full analysis <span aria-hidden="true">↗</span>
+          </button>
+        </> : <p className="atlas-empty">No verified position for this selection at the current epoch.</p>}
+      </>}
     </aside>
-    <footer className="multi-timeline glass">
-      <div className="multi-time-heading">
-        <strong>{epoch ? "JD " + epoch.jd + " TDB" : "No shared epoch"}</strong>
-        <span>{epochs.length ? `${Math.min(at, epochs.length - 1) + 1} / ${epochs.length} · exact shared samples` : "0 shared samples"}</span>
+
+    <div className="atlas-legend" aria-label="Visualization reference">
+      <span className="atlas-legend-dash" /> ACTUAL HORIZONS SAMPLES
+      {frameMode === "near-earth" && showGuides && <><span className="atlas-legend-ring"/> LUNAR-DISTANCE GUIDES</>}
+      <span className="atlas-legend-dot"/> SYMBOLIC MARKERS
+    </div>
+
+    <footer className="atlas-timeline" aria-label="Shared timeline">
+      <div className="atlas-time-top">
+        <div><span className="atlas-eyebrow">03 / TIME NAVIGATION</span>
+          <strong>{date || (epoch ? "JD " + epoch.jd : "No shared epoch")}</strong>
+          <small>{epoch ? "JD " + epoch.jd + " TDB" : "No shared epochs"}</small></div>
+        <span className="atlas-time-count">{epochs.length ? `${Math.min(at, max) + 1} / ${epochs.length}` : "0 / 0"} SAMPLES</span>
       </div>
-      <div className="multi-scrub">
-        <button aria-label="Previous shared epoch" disabled={!epoch || at === 0}
-          onClick={() => setAt((v) => Math.max(0, v - 1))}>◀</button>
-        <input aria-label="Shared TDB epoch" type="range" min={0} max={Math.max(0, epochs.length - 1)}
-          value={Math.min(at, Math.max(0, epochs.length - 1))} disabled={!epochs.length}
-          onChange={(e) => setAt(Number(e.target.value))}/>
-        <button aria-label="Next shared epoch" disabled={!epoch || at >= epochs.length - 1}
-          onClick={() => setAt((v) => Math.min(epochs.length - 1, v + 1))}>▶</button>
+      <div className="atlas-scrub">
+        <button aria-label="Previous shared epoch" disabled={!epoch || at === 0} onClick={() => seek(at - 1)}>⏮</button>
+        <button className="atlas-play" aria-label={playing ? "Pause" : "Play"}
+          disabled={!epoch} onClick={() => { if (at >= max) setAt(0); setPlaying(v => !v); }}>
+          {playing ? "Ⅱ" : "▶"}</button>
+        <button aria-label="Next shared epoch" disabled={!epoch || at >= max} onClick={() => seek(at + 1)}>⏭</button>
+        <input aria-label="Shared TDB epoch" type="range" min={0} max={max}
+          value={Math.min(at, max)} disabled={!epoch}
+          onChange={event => { setAt(Number(event.target.value)); setPlaying(false); }}
+          style={{ "--progress": epochs.length > 1 ? (100 * Math.min(at, max) / max) + "%" : "0%" } as React.CSSProperties}/>
+        <select aria-label="Samples per second" value={speed}
+          onChange={event => setSpeed(Number(event.target.value))}>
+          {[1, 4, 8, 12].map(rate => <option key={rate} value={rate}>{rate} / s</option>)}
+        </select>
       </div>
-      <small>Exact Horizons samples only · {frameMode === "near-earth" ? "Earth-centered display" : "Sun-centered display"} · J2000 ecliptic · no interpolation or extrapolation.</small>
-      {inventory && (inventory.failed.length > 0 || inventory.omitted > 0 ||
-        result.skipped.length > 0 || result.rejectedEarthEpochs.length > 0) &&
-        <details className="multi-warnings">
-          <summary>Data availability / exclusions</summary>
-          {inventory.omitted > 0 && <p>{inventory.omitted} catalogue entries beyond the first {MAX_OVERVIEW_ENTRIES} were not loaded.</p>}
-          {inventory.failed.map((error, i) =>
-            <p key={i}>{error.designation}: {error.reason}</p>)}
-          {result.skipped.map((reason, i) => <p key={i}>{reason}</p>)}
-          {!!result.rejectedEarthEpochs.length && <p>{result.rejectedEarthEpochs.length} epochs rejected because Earth reference states differ.</p>}
-        </details>}
+      <div className="atlas-time-foot">
+        <span>EXACT VERIFIED EPOCHS · NO EXTRAPOLATION</span>
+        <span>{frameMode === "near-earth" ? "EARTH-CENTERED" : "SUN-CENTERED"} · J2000 ECLIPTIC</span>
+      </div>
+      {inventory && (errors > 0 || inventory.omitted > 0) && <details className="atlas-warnings">
+        <summary>Data availability / exclusions</summary>
+        {inventory.omitted > 0 && <p>{inventory.omitted} entries beyond the first {MAX_OVERVIEW_ENTRIES} were not loaded.</p>}
+        {inventory.failed.map((error, i) => <p key={i}>{error.designation}: {error.reason}</p>)}
+        {result.skipped.map((reason, i) => <p key={i}>{reason}</p>)}
+        {rejected > 0 && <p>{rejected} epochs rejected because Earth reference states differ.</p>}
+      </details>}
     </footer>
+    <div className="atlas-disclosure">ILLUSTRATIVE BODY SIZES · VERIFIED POSITIONS ONLY · SHORT TRAJECTORY WINDOWS</div>
   </main>;
 }
