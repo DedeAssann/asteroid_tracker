@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Entry } from "./catalogue.ts";
 import { resolveEpochs } from "./epochResolver.ts";
 import { loadOverview, type OverviewLoad, MAX_OVERVIEW_ENTRIES } from "./multiObject.ts";
@@ -252,7 +252,7 @@ export function Overview({ entries, base, openSingle }: {
         <input aria-label="Shared TDB epoch" type="range" min={0} max={max}
           value={Math.min(at, max)} disabled={!epoch}
           onChange={event => { setAt(Number(event.target.value)); setPlaying(false); }}
-          style={{ "--progress": epochs.length > 1 ? (100 * Math.min(at, max) / max) + "%" : "0%" } as React.CSSProperties}/>
+          style={{ "--progress": epochs.length > 1 ? (100 * Math.min(at, max) / max) + "%" : "0%" } as CSSProperties}/>
         <select aria-label="Samples per second" value={speed}
           onChange={event => setSpeed(Number(event.target.value))}>
           {[1, 4, 8, 12].map(rate => <option key={rate} value={rate}>{rate} / s</option>)}
