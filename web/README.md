@@ -478,3 +478,32 @@ falls back to the full shared-asteroid timeline and Moon remains unavailable.
 The Moon and asteroid traces may connect more samples than the currently
 selected timeline contains; they remain original Horizons sampled paths,
 not trajectories propagated between displayed instants.
+
+### Celestial Visual Realism (PR #14, draft)
+
+The multi-object and single-object scenes now share locally bundled Earth
+daylight/normal maps, a matte Moon map and an original procedural Sun surface.
+Earth and Moon use non-emissive materials and restrained ambient/directional
+lighting, without the previous additive halo sprites. A consistent
+ACESFilmic/sRGB rendering setup is used for both scenes. The Sun remains the
+only luminous rendered celestial body; the Earth and Moon reflect the solar
+direction at their *verified* positions. The starfield is a denser fixed-seed
+decorative background with no claimed celestial precision.
+
+The compact **Body scale** selector offers **Enhanced visibility** (default)
+and **Physical scale**. Physical mode converts the documented physical radii
+(695700/6371/1737.4 km) directly to the same au scale as Horizons position
+vectors. Enhanced mode uses independent screen-space glyph radii with the
+Sun visibly larger than Earth and Moon at comparable camera depths. A
+nonphysical-size disclosure remains visible. Asteroid symbols remain
+nonphysical in either mode, because physical diameters may be unknown.
+
+Texture details, sources, licensing and limitations are in
+`web/public/textures/README.md`. These maps are static and not orientated by
+an Earth-body rotation or lunar libration model.
+
+The dedicated CI workflow captures desktop and mobile **synthetic fixture**
+screenshots in an Actions artifact for visual review. Automated tests verify
+data/asset loading, compilation, physical-size policy, scientific pipeline,
+and browser interaction but **do not substitute for visual review of actual
+planetary surfaces** in the real renderer and on users' hardware.
