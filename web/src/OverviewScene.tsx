@@ -140,7 +140,8 @@ function World(props: OverviewSceneProps) {
 export default function OverviewScene(props: OverviewSceneProps) {
   return (
     <Canvas camera={{ position: [0, 1.5, 3.8], fov: 47, near: 0.000001, far: 300 }}
-      dpr={[1, 2]} gl={{ antialias: true, logarithmicDepthBuffer: true }}>
+      dpr={[1, 2]} gl={{ antialias: true, logarithmicDepthBuffer: true }}
+      fallback={<p role="status">3D rendering unavailable; the verified object list remains accessible.</p>}>
       <World {...props}/>
     </Canvas>
   );
