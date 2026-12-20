@@ -38,3 +38,18 @@ jobs:
         run: npm --prefix web test
       - name: TypeScript + production build
         run: npm --prefix web run build
+      - name: Synthetic overview browser fixture (never published)
+        run: |
+          python web/test/overview_fixture.py
+          npm --prefix web run build
+      - name: Browser prerequisites
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Desktop and touch browser smoke
+        run: |
+          npm --prefix web run preview -- --host 127.0.0.1 --port 4173 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 20 --retry-all-errors --retry-delay 1 --max-time 3 -fsS http://127.0.0.1:4173/asteroid_tracker/ >/dev/null
+          python web/test/overview_smoke.py
