@@ -4,7 +4,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Html, Line, OrbitControls, Stars } from "@react-three/drei";
+import { Line, OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
 import { position, type ViewOrigin } from "./data.ts";
 import { AU_KM, LD_KM } from "./lunar.ts";
@@ -14,6 +14,7 @@ import { encounterFrame, type FrameMode } from "./overviewFraming.ts";
 type View = { position: THREE.Vector3; target: THREE.Vector3 };
 type Flight = { from: View; to: View; elapsed: number; duration: number };
 export type CameraAction = { target?: string; serial: number };
+export type HoverInfo = { kind: "asteroid" | "body"; id: string; x: number; y: number };
 export type OverviewSceneProps = {
   epoch: EpochGroup;
   selected?: string;
@@ -24,6 +25,7 @@ export type OverviewSceneProps = {
   mode: FrameMode;
   showGuides: boolean;
   showTrails: boolean;
+  onHover: (hover?: HoverInfo) => void;
 };
 
 function colorFor(id: string) {
@@ -145,9 +147,10 @@ function screenRadius(world: THREE.Vector3, camera: THREE.Camera, height: number
   return perPixel * pixels;
 }
 
-function DotBody({ at, body }: { at: [number, number, number]; body: "earth" | "sun" }) {
+function DotBody({ at, body, onHover }: { at: [number, number, number]; body: "earth" | "sun"; onHover: (hover?: HoverInfo) => void }) {
   const mesh = useRef<THREE.Mesh>(null);
   const halo = useRef<THREE.Mesh>(null);
+  const { gl } = useThree();
   const { camera, size } = useThree();
   useFrame(() => {
     const node = mesh.current;
@@ -164,21 +167,24 @@ function DotBody({ at, body }: { at: [number, number, number]; body: "earth" | "
       <meshBasicMaterial color={isEarth ? "#5ecfff" : "#ffd58e"} transparent
         opacity={0.10} depthWrite={false} blending={THREE.AdditiveBlending} />
     </mesh>
-    <mesh ref={mesh} raycast={() => null}>
+    <mesh ref={mesh}
+      onPointerOver={event => {
+        event.stopPropagation();
+        gl.domElement.style.cursor = "pointer";
+        onHover({ kind: "body", id: body, x: event.nativeEvent.clientX, y: event.nativeEvent.clientY });
+      }}
+      onPointerOut={event => { event.stopPropagation(); onHover(undefined); gl.domElement.style.cursor = ""; }}>
       <sphereGeometry args={[1, 32, 24]} />
       {isEarth
         ? <meshStandardMaterial color="#2789c5" emissive="#0b528d"
             emissiveIntensity={0.65} metalness={0.15} roughness={0.65}/>
         : <meshBasicMaterial color="#ffe0a6" />}
     </mesh>
-    <Html center className="atlas-body-name" style={{ pointerEvents: "none" }}>
-      {isEarth ? "EARTH" : "SUN"}
-    </Html>
   </group>;
 }
 
-function ReferenceRing({ radius, label, opacity = 0.19 }: {
-  radius: number; label: string; opacity?: number;
+function ReferenceRing({ radius, opacity = 0.19 }: {
+  radius: number; opacity?: number;
 }) {
   const points = useMemo(() => Array.from({ length: 193 }, (_, i) => {
     const angle = 2 * Math.PI * i / 192;
@@ -188,15 +194,12 @@ function ReferenceRing({ radius, label, opacity = 0.19 }: {
     <Line points={points} color="#83aacd" transparent opacity={opacity}
       depthWrite={false} lineWidth={1} dashed dashSize={radius / 13} gapSize={radius / 19}
       raycast={() => null}/>
-    <group position={[radius, 0, 0]}>
-      <Html center className="atlas-ring-caption" style={{ pointerEvents: "none" }}>{label}</Html>
-    </group>
   </group>;
 }
 
 function Asteroid({ item, selected, onSelect, onHover, mode }: {
   item: EpochObject; selected?: string; onSelect: (spkid: string) => void;
-  onHover: (spkid?: string) => void; mode: FrameMode;
+  onHover: (hover?: HoverInfo) => void; mode: FrameMode;
 }) {
   const [hover, setHover] = useState(false);
   const mesh = useRef<THREE.Mesh>(null);
@@ -219,7 +222,8 @@ function Asteroid({ item, selected, onSelect, onHover, mode }: {
     <group position={point}>
       <mesh ref={mesh}
         onPointerOver={event => {
-          event.stopPropagation(); setHover(true); onHover(id);
+          event.stopPropagation(); setHover(true);
+          onHover({ kind: "asteroid", id, x: event.nativeEvent.clientX, y: event.nativeEvent.clientY });
           gl.domElement.style.cursor = "pointer";
         }}
         onPointerOut={event => {
@@ -235,18 +239,12 @@ function Asteroid({ item, selected, onSelect, onHover, mode }: {
         <sphereGeometry args={[1, 16, 12]} />
         <meshBasicMaterial color={color} transparent opacity={0.19} depthWrite={false} />
       </mesh>}
-      {hover && <Html center className="atlas-object-tooltip"
-        style={{ pointerEvents: "none" }}>
-        <span className="atlas-tooltip-eyebrow">JPL VERIFIED / SPK {id}</span>
-        <strong>{item.orbit.entry.designation}</strong>
-        <small>{(Number(item.sample.distance_km) / LD_KM).toFixed(2)} LD from Earth</small>
-      </Html>}
     </group>
   );
 }
 
 function World(props: OverviewSceneProps) {
-  const { epoch, selected, isolated, onSelect, mode, showGuides, showTrails } = props;
+  const { epoch, selected, isolated, onSelect, mode, showGuides, showTrails, onHover } = props;
   const [hovered, setHovered] = useState<string>();
   const objects = epoch.objects;
   const origin: ViewOrigin = mode === "near-earth" ? "earth" : "sun";
@@ -258,15 +256,15 @@ function World(props: OverviewSceneProps) {
     <Stars radius={160} depth={70} count={2600} factor={2.2} saturation={0.4} fade speed={0.15}/>
     <ambientLight intensity={0.95}/>
     <pointLight position={position(objects[0].sample, "sun", origin)} intensity={3.5} />
-    {mode === "heliocentric" && <DotBody at={[0, 0, 0]} body="sun"/>}
-    <DotBody at={earth} body="earth"/>
+    {mode === "heliocentric" && <DotBody at={[0, 0, 0]} body="sun" onHover={onHover}/>}
+    <DotBody at={earth} body="earth" onHover={onHover}/>
     {showGuides && (mode === "near-earth"
       ? <group position={earth}>
-          <ReferenceRing radius={LD_KM / AU_KM} label="1 LD" opacity={0.29}/>
-          <ReferenceRing radius={3 * LD_KM / AU_KM} label="3 LD" opacity={0.22}/>
-          <ReferenceRing radius={5 * LD_KM / AU_KM} label="5 LD" opacity={0.16}/>
+          <ReferenceRing radius={LD_KM / AU_KM} opacity={0.29}/>
+          <ReferenceRing radius={3 * LD_KM / AU_KM} opacity={0.22}/>
+          <ReferenceRing radius={5 * LD_KM / AU_KM} opacity={0.16}/>
         </group>
-      : <ReferenceRing radius={1} label="1 AU REFERENCE" opacity={0.20}/>)}
+      : <ReferenceRing radius={1} opacity={0.20}/>)}
     {objects.map(item => {
       const id = item.orbit.entry.spkid;
       if (isolated && id !== selected) return null;
@@ -277,14 +275,14 @@ function World(props: OverviewSceneProps) {
           lineWidth={isBright ? 2.2 : 1.15} transparent opacity={isBright ? 0.9 : 0.37}
           depthWrite={false} raycast={() => null}/>}
         <Asteroid item={item} selected={selected} mode={mode}
-          onHover={setHovered} onSelect={onSelect} />
+          onHover={hover => { setHovered(hover?.id); onHover(hover); }} onSelect={onSelect} />
       </group>;
     })}
   </>;
 }
 
 export default function OverviewScene(props: OverviewSceneProps) {
-  return <Canvas camera={{ position: [0, 1.5, 3.8], fov: 47, near: 0.00000001, far: 300 }}
+  return <Canvas onPointerMissed={() => props.onHover(undefined)} camera={{ position: [0, 1.5, 3.8], fov: 47, near: 0.00000001, far: 300 }}
     dpr={[1, 2]} gl={{ antialias: true, logarithmicDepthBuffer: true }}
     fallback={<p role="status">3D rendering unavailable; the verified object list remains accessible.</p>}>
     <World {...props}/>
