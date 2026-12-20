@@ -6,36 +6,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { AU_KM } from "./lunar.ts";
-import { BODY_RADIUS_KM, type SizeMode } from "./bodySizing.ts";
+import type { SizeMode } from "./bodySizing.ts";
+import { renderedRadius, SURFACE_EMISSIVE_INTENSITY, type CelestialName } from "./celestialScale.ts";
 
-export type CelestialName = "sun" | "earth" | "moon";
 export type CelestialHover = {
   kind: "body"; id: CelestialName; x: number; y: number;
 };
-
-export const BODY_GEOMETRIC_RADIUS_AU = Object.freeze({
-  sun: BODY_RADIUS_KM.sun / AU_KM,
-  earth: BODY_RADIUS_KM.earth / AU_KM,
-  moon: BODY_RADIUS_KM.moon / AU_KM,
-});
-
-export const ENHANCED_RADIUS_PX = Object.freeze({
-  sun: 66,
-  earth: 25,
-  moon: 8,
-});
-
-export function renderedRadius(
-  body: CelestialName, mode: SizeMode, worldUnitsPerPixel: number,
-): number {
-  const physical = BODY_GEOMETRIC_RADIUS_AU[body];
-  return mode === "physical" ? physical
-    : Math.max(physical, ENHANCED_RADIUS_PX[body] * worldUnitsPerPixel);
-}
-
-/** Earth/Moon surfaces cannot physically emit. */
-export const SURFACE_EMISSIVE_INTENSITY = 0;
 
 const TEXTURES: Record<"earth" | "moon", string> = {
   earth: import.meta.env.BASE_URL + "textures/earth-day-4k.jpg",
