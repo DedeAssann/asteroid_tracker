@@ -155,7 +155,9 @@ function screenRadius(world: THREE.Vector3, camera: THREE.Camera, height: number
   return perPixel * pixels;
 }
 
-const NASA_EARTH_TEXTURE = "https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a002900/a002915/bluemarble-1024.png";
+// Bundled geographic Earth texture from the Three.js example assets (MIT-licensed distribution).
+// Geographical appearance is illustrative; no real-time Earth rotation model.
+const EARTH_TEXTURE = import.meta.env.BASE_URL + "textures/earth-globe.jpg";
 
 function DotBody({ at, body, onHover, stage }: {
   at: [number, number, number]; body: "earth" | "sun" | "moon";
@@ -172,7 +174,7 @@ function DotBody({ at, body, onHover, stage }: {
     let mounted = true;
     const loader = new THREE.TextureLoader();
     loader.setCrossOrigin("anonymous");
-    loader.load(NASA_EARTH_TEXTURE, texture => {
+    loader.load(EARTH_TEXTURE, texture => {
       texture.colorSpace = THREE.SRGBColorSpace;
       if (mounted) setEarthTexture(texture);
       else texture.dispose();
