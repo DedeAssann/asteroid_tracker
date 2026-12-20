@@ -193,6 +193,7 @@ function World({
   const earthMaps = useSurfaceMaps("earth");
   const moonMaps = useSurfaceMaps("moon");
   const sunTexture = useMemo(solarSurfaceTexture, []);
+  const sunlightTarget = useMemo(() => new T.Object3D(), []);
   useEffect(() => () => { texture.dispose(); sunTexture?.dispose(); }, [texture, sunTexture]);
   const meshes = useRef<Partial<Record<Body, T.Mesh | null>>>({});
   const halos = useRef<Partial<Record<Body, T.Sprite | null>>>({});
@@ -384,7 +385,8 @@ function World({
       />
       <Starfield />
       {display.guides && <axesHelper args={[0.4 * radius]} />}
-      <directionalLight position={point("sun")} intensity={2.3} />
+      <primitive object={sunlightTarget} position={point("earth")} />
+      <directionalLight position={point("sun")} target={sunlightTarget} intensity={2.3} />
       <ambientLight intensity={0.055} />
       {display.trajectories && (
         <>
