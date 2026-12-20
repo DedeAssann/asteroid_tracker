@@ -186,7 +186,6 @@ function DotBody({ at, body, onHover, stage, onSelectMoon }: {
     }, undefined, () => { if (mounted) setSurfaceTexture(undefined); });
     return () => {
       mounted = false;
-      setSurfaceTexture(undefined);
       textureRef?.dispose();
     };
   }, [body]);
