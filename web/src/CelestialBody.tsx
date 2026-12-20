@@ -19,7 +19,7 @@ const TEXTURES: Record<"earth" | "moon", string> = {
 };
 const EARTH_NORMAL = import.meta.env.BASE_URL + "textures/earth-normal-2k.jpg";
 
-function useSurfaceMaps(body: CelestialName) {
+export function useSurfaceMaps(body: CelestialName) {
   const { gl } = useThree();
   const [maps, setMaps] = useState<{ color?: THREE.Texture; normal?: THREE.Texture }>({});
   useEffect(() => {
@@ -55,7 +55,7 @@ function useSurfaceMaps(body: CelestialName) {
   return maps;
 }
 
-function solarSurfaceTexture() {
+export function solarSurfaceTexture() {
   // Seeded, self-contained procedural photosphere. No pseudo-scientific claim
   // of representing an actual observation, flare or wavelength.
   const canvas = document.createElement("canvas");
