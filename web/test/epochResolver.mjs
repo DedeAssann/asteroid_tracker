@@ -89,3 +89,13 @@ test("empty or synthetic-only inputs do not produce scientific positions", () =>
   synthetic.data.kind = "synthetic";
   assert.equal(resolveEpochs([synthetic]).epochs.length, 0);
 });
+
+test("conflicting windows for one SPK never publish an arbitrary position", () => {
+  const r = resolveEpochs([
+    orbit("11", ["2461409.0"], { sha: "aaa" }),
+    orbit("11", ["2461409.0"], { sha: "bbb", earth: ["999", "2", "3"] }),
+    orbit("22", ["2461409.0"]),
+  ]);
+  assert.equal(r.epochs.length, 0);
+  assert.match(r.skipped.join(" "), /conflicting overlapping/);
+});
