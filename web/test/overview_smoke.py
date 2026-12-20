@@ -9,12 +9,14 @@ def run(browser, touch):
                             else {"width": 1366, "height": 768},
                             is_mobile=touch, has_touch=touch)
     errors = []
-    page.on("pageerror", lambda e: errors.append(str(e)))
+    phase = ["page-load"]
+    page.on("pageerror", lambda e: errors.append(f"{phase[0]}: {e}\n{e.stack}"))
     page.goto(URL)
     nav = page.get_by_role("region", name="Asteroid selection")
     expect(nav).to_be_visible(timeout=20000)
     expect(nav).to_contain_text("2 objects")
     expect(page.get_by_text("No common verified epoch")).to_have_count(0)
+    phase[0] = "object selection"
     second = nav.get_by_role("button", name="SYNTHETIC TEST 900002")
     second.click()
     expect(second).to_have_attribute("aria-pressed", "true")
@@ -22,10 +24,12 @@ def run(browser, touch):
     expect(page.get_by_role("button", name="Encounter detail")).to_have_attribute(
         "aria-pressed", "true"
     )
+    phase[0] = "orbital context toggle"
     page.get_by_role("button", name="Orbital context").click()
     expect(page.get_by_role("button", name="Orbital context")).to_have_attribute(
         "aria-pressed", "true"
     )
+    phase[0] = "encounter detail toggle"
     page.get_by_role("button", name="Encounter detail").click()
     expect(page.get_by_role("button", name="Encounter detail")).to_have_attribute(
         "aria-pressed", "true"
@@ -33,14 +37,17 @@ def run(browser, touch):
     epoch = page.get_by_label("Shared TDB epoch")
     epoch.fill("5")
     expect(epoch).to_have_value("5")
+    phase[0] = "isolate focus reset"
     isolate = nav.get_by_role("button", name="Isolate")
     isolate.click()
     expect(nav.get_by_role("button", name="Show all")).to_have_attribute("aria-pressed", "true")
     nav.get_by_role("button", name="Focus").click()
     nav.get_by_role("button", name="Return to overview").click()
     expect(nav.get_by_role("button", name="Isolate")).to_have_attribute("aria-pressed", "false")
+    phase[0] = "switching to single-object inspector"
     page.get_by_role("button", name="Single-object inspector").click()
     expect(page.get_by_role("button", name="Multi-object overview")).to_be_visible(timeout=10000)
+    phase[0] = "switching back to overview"
     page.get_by_role("button", name="Multi-object overview").click()
     expect(nav).to_be_visible(timeout=10000)
     assert not errors, errors
