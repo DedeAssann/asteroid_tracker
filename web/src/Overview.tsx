@@ -307,6 +307,6 @@ export function Overview({ entries, base, openSingle }: {
         {rejected > 0 && <p>{rejected} epochs rejected because Earth reference states differ.</p>}
       </details>}
     </footer>}
-    <div className="atlas-disclosure">ENHANCED BODY SIZES · NASA BLUE MARBLE IMAGE · VERIFIED POSITIONS · TDB</div>
+    <div className="atlas-disclosure">ENHANCED BODY SIZES · EARTH TEXTURE IS ILLUSTRATIVE · VERIFIED POSITIONS · TDB</div>
   </main>;
 }
