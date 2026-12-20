@@ -459,3 +459,22 @@ the UI reports Moon unavailable and never constructs a synthetic orbit.
 The Moon's independent arc is a sequence of Horizons samples; lines only
 connect those samples. A 1 LD reference ring remains a schematic distance
 guide and must not be presented as the Moon's true orbit.
+
+### Default lunar timeline without fabricated positions
+
+Some real datasets include a 30-day independent Moon arc sampled every six
+hours, while the asteroid encounter series is sampled every ten minutes.
+It would be scientifically misleading to render the Moon at the intervening
+asteroid timestamps without first acquiring additional verified Horizons
+states or explicitly implementing an interpolation model.
+
+When verified Moon/asteroid overlap is available, **Moon-verified epochs**
+is enabled by default and the time slider includes only exact shared
+sampling instants. This keeps the Moon visible throughout playback while
+preserving physical integrity. The number of retained epochs is shown
+in the object menu, and the user may turn the filter off to examine all
+asteroid sample epochs. When there is no verified lunar overlap, the slider
+falls back to the full shared-asteroid timeline and Moon remains unavailable.
+The Moon and asteroid traces may connect more samples than the currently
+selected timeline contains; they remain original Horizons sampled paths,
+not trajectories propagated between displayed instants.
