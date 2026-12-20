@@ -382,3 +382,22 @@ dataset (each may span a different time range); they are not computed orbits.
 - Run Node 24, `npm test`, `npm run build` and the Python regression suite
   before approving the draft PR. Live JPL acquisitions are not required for
   deterministic tests; use verified local archives for scientific acceptance.
+
+### v0.5 — overview camera framing
+
+The initial multi-object scene uses **Near-Earth detail** framing. This makes
+the common short Earth-approach dataset easier to inspect; a heliocentric
+overview of objects within roughly 0.01 au of Earth would otherwise project
+them onto almost the same pixels. The **Heliocentric context** selector shows
+the Sun and the true sampled geometry at solar-system scale. Changing
+viewing scale changes the displayed origin and camera framing only.
+No celestial-body or asteroid position is altered to separate overlapping
+objects.
+
+Asteroid glyphs use a fixed approximate pixel radius and grow temporarily on
+hover. Their sizes never represent asteroid diameters. Hover tooltips use fixed
+CSS pixel sizes, independent of camera distance. Scene trajectories are
+sampled chords, not numerical orbital propagation. For scientific measurements
+use the unrounded decimal strings and the per-object inspector. If two objects
+project to the same point even in Near-Earth detail, the catalogue list remains
+the unambiguous selection mechanism.
