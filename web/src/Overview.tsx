@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { Entry } from "./catalogue.ts";
-import { position } from "./data.ts";
 import { resolveEpochs } from "./epochResolver.ts";
 import { loadOverview, type OverviewLoad, MAX_OVERVIEW_ENTRIES } from "./multiObject.ts";
 import type { CameraAction } from "./OverviewScene.tsx";
@@ -35,6 +34,8 @@ export function Overview({ entries, base, openSingle }: {
   }, [base, entries]);
 
   const result = useMemo(() => resolveEpochs(inventory?.orbits ?? []), [inventory]);
+  const testFixture = inventory?.orbits.some((orbit) =>
+    orbit.data.limitations.includes("SYNTHETIC TEST FIXTURE ONLY"));
   const epochs = result.epochs;
   const epoch = epochs[Math.min(at, Math.max(0, epochs.length - 1))];
   useEffect(() => {
@@ -66,7 +67,7 @@ export function Overview({ entries, base, openSingle }: {
     <header>
       <span className="multi-brand">◎ ORBIT <b>EXPLORER</b></span>
       <small>v0.5 · VERIFIED MULTI-OBJECT OVERVIEW</small>
-      <span className="badge">JPL HORIZONS</span>
+      <span className="badge">{testFixture ? "SYNTHETIC TEST FIXTURE" : "JPL HORIZONS"}</span>
       <button className="utility glass" onClick={() => openSingle(
         current?.orbit.entry ?? entries[0])}>Single-object inspector</button>
     </header>
