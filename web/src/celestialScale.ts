@@ -12,7 +12,7 @@ export const BODY_GEOMETRIC_RADIUS_AU = Object.freeze({
 export const ENHANCED_RADIUS_PX = Object.freeze({
   sun: 66,
   earth: 25,
-  moon: 8,
+  moon: 25 * 1737.4 / 6371,
 });
 export const SURFACE_EMISSIVE_INTENSITY = 0;
 export function renderedRadius(
