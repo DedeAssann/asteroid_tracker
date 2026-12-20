@@ -476,3 +476,19 @@
   .atlas-home-hero .atlas-moon-indicator { margin-top: 17px !important; }
   .atlas .atlas-timeline { max-width: none; }
 }
+
+/* Celestial realism controls: deliberately compact and separate from positions. */
+.atlas-size-control {
+  display: grid; gap: 7px; color: #a3bfd5;
+  font: 10px Consolas, monospace; margin: 10px 0 12px;
+}
+.atlas-size-control select {
+  color: #d7edff; background: #071321;
+  border: 1px solid #9db9d24a; border-radius: 8px;
+  min-height: 34px; padding: 5px 8px; width: 100%; font-size: 11px;
+}
+.atlas .universe::after {
+  background: radial-gradient(ellipse at 50% 46%, transparent 20%, #01020742 80%),
+    linear-gradient(180deg, #01020740, transparent 22%, transparent 76%, #0102078a);
+}
+.atlas { background: #010207; }
