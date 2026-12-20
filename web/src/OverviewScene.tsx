@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
 import { CelestialBody } from "./CelestialBody.tsx";
+import { BODY_GEOMETRIC_RADIUS_AU } from "./celestialScale.ts";
 import type { SizeMode } from "./bodySizing.ts";
 import { Starfield } from "./Starfield.tsx";
 import * as THREE from "three";
@@ -122,8 +123,10 @@ function CameraControl({ epoch, focus, restore, mode, stage, moon }: {
     if (direction.lengthSq() < 0.1) direction.set(0, 0.55, 1).normalize();
     const frame = encounterFrame(epoch.objects.map(o => bodyPosition(o, mode)),
       mode === "near-earth" ? [0, 0, 0] : position(epoch.objects[0].sample, "earth"));
-    const distance = Math.min(camera.position.distanceTo(controls.target) * 0.55,
-      Math.max(frame.radius * 0.42, 0.000045));
+    const distance = focus.target === "301"
+      ? BODY_GEOMETRIC_RADIUS_AU.moon * 14
+      : Math.min(camera.position.distanceTo(controls.target) * 0.55,
+        Math.max(frame.radius * 0.42, 0.000045));
     fly({ position: target.clone().addScaledVector(direction, distance), target });
   }, [focus.serial]);
 
