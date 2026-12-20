@@ -270,7 +270,7 @@ export function Overview({ entries, base, openSingle }: {
 
     {stage === "detail" && <div className="atlas-legend" aria-label="Visualization reference">
       <span className="atlas-legend-dash" /> ACTUAL HORIZONS SAMPLES
-      {frameMode === "near-earth" && showGuides && <><span className="atlas-legend-ring"/> LUNAR-DISTANCE GUIDES</>}
+      {frameMode === "near-earth" && showGuides && <><span className="atlas-legend-ring"/> 1 / 3 / 5 LD REFERENCE RINGS</>}
       <span className="atlas-legend-dot"/> SYMBOLIC MARKERS
     </div>}
 
