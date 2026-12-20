@@ -23,6 +23,9 @@ def run(browser, touch):
     expect(nav.get_by_role("button", name="Expand object list")).to_have_attribute("aria-expanded", "false")
     nav.get_by_role("button", name="Expand object list").click()
     expect(nav).to_contain_text("2 objects")
+    expect(nav.get_by_role("button", name="Moon Horizons arc")).to_have_attribute("aria-pressed", "true")
+    expect(nav.get_by_role("button", name="LD reference guides")).to_have_attribute("aria-pressed", "true")
+    expect(nav).to_contain_text("No verified Moon position")
     expect(page.get_by_text("No common verified epoch")).to_have_count(0)
     phase[0] = "object selection"
     second = nav.get_by_role("button", name="SYNTHETIC TEST 900002")
