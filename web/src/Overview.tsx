@@ -40,8 +40,9 @@ export function Overview({ entries, base, openSingle }: {
   const epoch = epochs[Math.min(at, Math.max(0, epochs.length - 1))];
   useEffect(() => {
     if (!epoch) return;
-    if (!selected || !epoch.objects.some((o) => o.orbit.entry.spkid === selected))
-      setSelected(epoch.objects[0].orbit.entry.spkid);
+    // Initialize once. Keep an existing selection even if it is unavailable
+    // at a later epoch; never silently replace the user's chosen object.
+    if (!selected) setSelected(epoch.objects[0].orbit.entry.spkid);
   }, [epoch, selected]);
   const current = epoch?.objects.find((item) => item.orbit.entry.spkid === selected);
   const visible = epoch?.objects.filter((o) =>
