@@ -124,7 +124,8 @@ export function Overview({ entries, base, openSingle }: {
     <div className="universe">
       {epoch ? <Suspense fallback={<div className="notice">Preparing verified scene…</div>}>
         <OverviewScene epoch={epoch} selected={selected} isolated={isolated}
-          onSelect={choose} focus={focus} restore={restore} mode={frameMode}
+          onSelect={spkid => { choose(spkid); if (stage === "home") enterDetail(); }}
+          focus={focus} restore={restore} mode={frameMode}
           showGuides={showGuides && stage === "detail"} showTrails={showTrails}
           moon={moon} showMoon={showMoon} showMoonPath={showMoonPath}
           stage={stage} onHover={setHover} />
