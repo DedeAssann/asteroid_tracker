@@ -20,6 +20,7 @@ import {
 } from "./data";
 import { catalogue, loadEntry, search, type Entry } from "./catalogue";
 import { Analysis } from "./Analysis";
+import { Overview } from "./Overview";
 import type { SizeMode } from "./bodySizing";
 import type { Focus } from "./Scene";
 import "./style.css";
@@ -134,7 +135,8 @@ function Explorer({
   entries,
   active,
   choose,
-}: CatalogueProps & { d: Dataset }) {
+  onOverview,
+}: CatalogueProps & { d: Dataset; onOverview?: () => void }) {
   const last = d.samples.length - 1,
     demo = d.kind === "synthetic";
   const [i, setI] = useState(Math.floor(last / 2)),
@@ -265,6 +267,7 @@ function Explorer({
         <span className="badge">
           {demo ? "Synthetic demo" : "JPL Horizons"}
         </span>
+        {onOverview && <button className="utility glass" onClick={onOverview}>Multi-object overview</button>}
         <button
           className="utility glass"
           hidden={immersive}
@@ -686,6 +689,7 @@ function Explorer({
 }
 function App() {
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [mode, setMode] = useState<"overview" | "single">("overview");
   const [active, choose] = useState<Entry>();
   const [loaded, setLoaded] = useState<{ data: Dataset; entry?: Entry }>();
   const [failure, setFailure] = useState<{ message: string; entry?: Entry }>();
@@ -739,6 +743,12 @@ function App() {
     setFailure(undefined);
     choose(entry);
   };
+  if (hasCatalogue && mode === "overview" && entries.length > 1) {
+    return <Overview entries={entries} base={base} openSingle={(entry) => {
+      selectEntry(entry);
+      setMode("single");
+    }} />;
+  }
   if (loaded && loaded.entry === active) {
     return (
       <Explorer
@@ -747,6 +757,7 @@ function App() {
         entries={entries}
         active={active}
         choose={selectEntry}
+        onOverview={hasCatalogue && entries.length > 1 ? () => setMode("overview") : undefined}
       />
     );
   }
