@@ -11,6 +11,8 @@ def run(browser, touch):
     errors = []
     phase = ["page-load"]
     page.on("pageerror", lambda e: errors.append(f"{phase[0]}: {e}\n{e.stack}"))
+    texture = page.request.get(URL + "textures/earth-globe.jpg")
+    assert texture.ok and "image/jpeg" in texture.headers.get("content-type", ""), "Bundled Earth globe texture unavailable"
     page.goto(URL)
     # Home must remain immersive, with science panels absent.
     expect(page.get_by_role("region", name="Explorer introduction")).to_be_visible(timeout=20000)
