@@ -13,9 +13,10 @@ export type CelestialHover = {
   kind: "body"; id: CelestialName; x: number; y: number;
 };
 
-const TEXTURES: Record<"earth" | "moon", string> = {
+const TEXTURES: Record<CelestialName, string> = {
   earth: import.meta.env.BASE_URL + "textures/earth-day-4k.jpg",
-  moon: import.meta.env.BASE_URL + "textures/moon-surface.jpg",
+  moon: import.meta.env.BASE_URL + "textures/moon-surface-2k.jpg",
+  sun: import.meta.env.BASE_URL + "textures/sun-surface-2k.jpg",
 };
 const EARTH_NORMAL = import.meta.env.BASE_URL + "textures/earth-normal-2k.jpg";
 
@@ -23,7 +24,6 @@ export function useSurfaceMaps(body: CelestialName) {
   const { gl } = useThree();
   const [maps, setMaps] = useState<{ color?: THREE.Texture; normal?: THREE.Texture }>({});
   useEffect(() => {
-    if (body === "sun") return;
     let active = true;
     const loaded: THREE.Texture[] = [];
     const loader = new THREE.TextureLoader();
@@ -122,7 +122,8 @@ export function CelestialBody({
     <mesh ref={visual} raycast={() => null}>
       <sphereGeometry args={[1, 96, 64]} />
       {isSun
-        ? <meshBasicMaterial map={solarTexture ?? null} color="#ffe7ab" toneMapped={false} />
+        ? <meshBasicMaterial map={maps.color ?? solarTexture ?? null}
+            color={maps.color ? "#ffffff" : "#ffe7ab"} toneMapped={false} />
         : <meshStandardMaterial
           map={maps.color ?? null}
           normalMap={isEarth ? maps.normal ?? null : null}
