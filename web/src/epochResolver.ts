@@ -54,10 +54,23 @@ export function resolveEpochs(orbits: VerifiedOrbit[]): EpochResult {
     // A designation can occur in multiple windows. Keep only one dataset at
     // an epoch, deterministically ordered by SHA; never double-count it.
     const distinct = new Map<string, EpochObject>();
+    const conflicting = new Set<string>();
     for (const object of [...candidates].sort((a, b) =>
       a.orbit.entry.sha256.localeCompare(b.orbit.entry.sha256))) {
-      if (!distinct.has(object.orbit.entry.spkid))
-        distinct.set(object.orbit.entry.spkid, object);
+      const id = object.orbit.entry.spkid;
+      if (conflicting.has(id)) continue;
+      const previous = distinct.get(id);
+      if (!previous) {
+        distinct.set(id, object);
+      } else if ([...object.sample.asteroid, ...object.sample.earth].some(
+        (component, i) => canonicalNumber(component) !== canonicalNumber(
+          [...previous.sample.asteroid, ...previous.sample.earth][i]))) {
+        // Independent orbit solutions can differ. Do not silently choose one.
+        conflicting.add(id);
+        distinct.delete(id);
+        if (!skipped.some((s) => s.startsWith(id + ": conflicting")))
+          skipped.push(id + ": conflicting overlapping Horizons states");
+      }
     }
     const objects = [...distinct.values()].sort((a, b) =>
       a.orbit.entry.designation.localeCompare(b.orbit.entry.designation));
