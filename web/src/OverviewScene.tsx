@@ -222,7 +222,7 @@ function Asteroid({ item, selected, onSelect, onHover, mode }: {
 
 function World(props: OverviewSceneProps) {
   const { epoch, selected, isolated, onSelect, mode, showGuides, showTrails,
-    onHover, moon, showMoon, showMoonPath, sizeMode } = props;
+    onHover, moon, showMoon, showMoonPath, sizeMode, stage } = props;
   const [hovered, setHovered] = useState<string>();
   const objects = epoch.objects;
   const origin: ViewOrigin = mode === "near-earth" ? "earth" : "sun";
