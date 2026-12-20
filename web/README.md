@@ -482,7 +482,8 @@ not trajectories propagated between displayed instants.
 ### Celestial Visual Realism (PR #14, draft)
 
 The multi-object and single-object scenes now share locally bundled Earth
-daylight/normal maps, a matte Moon map and an original procedural Sun surface.
+daylight/normal maps, a matte 2K Moon map and an attributed 2K Sun surface, with a deterministic
+procedural Sun fallback.
 Earth and Moon use non-emissive materials and restrained ambient/directional
 lighting, without the previous additive halo sprites. A consistent
 ACESFilmic/sRGB rendering setup is used for both scenes. The Sun remains the
