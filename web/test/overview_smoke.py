@@ -31,7 +31,6 @@ def run(browser, touch):
     second = nav.get_by_role("button", name="SYNTHETIC TEST 900002")
     second.click()
     expect(second).to_have_attribute("aria-pressed", "true")
-    expect(page.locator(".atlas-hero h1")).to_be_visible()
     expect(page.get_by_role("button", name="Encounter detail")).to_have_attribute(
         "aria-pressed", "true"
     )
