@@ -7,7 +7,8 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Line, OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
 import { position, type ViewOrigin } from "./data.ts";
-import { AU_KM, LD_KM } from "./lunar.ts";
+import { AU_KM, LD_KM, moonPosition } from "./lunar.ts";
+import type { VerifiedMoon } from "./overviewMoon.ts";
 import type { EpochGroup, EpochObject } from "./epochResolver.ts";
 import { encounterFrame, type FrameMode } from "./overviewFraming.ts";
 
@@ -25,6 +26,10 @@ export type OverviewSceneProps = {
   mode: FrameMode;
   showGuides: boolean;
   showTrails: boolean;
+  moon?: VerifiedMoon;
+  showMoon: boolean;
+  showMoonPath: boolean;
+  stage: "home" | "detail";
   onHover: (hover?: HoverInfo) => void;
 };
 
@@ -39,11 +44,13 @@ function bodyPosition(item: EpochObject, mode: FrameMode) {
   return position(item.sample, "asteroid", origin);
 }
 
-function CameraControl({ epoch, focus, restore, mode }: {
+function CameraControl({ epoch, focus, restore, mode, stage, moon }: {
   epoch: EpochGroup;
   focus: CameraAction;
   restore: number;
   mode: FrameMode;
+  stage: "home" | "detail";
+  moon?: VerifiedMoon;
 }) {
   const { camera, gl, invalidate } = useThree();
   const control = useRef<React.ComponentRef<typeof OrbitControls>>(null);
@@ -96,15 +103,16 @@ function CameraControl({ epoch, focus, restore, mode }: {
       fly({ position: destination, target });
     }
     invalidate();
-  }, [mode]);
+  }, [mode, stage]);
 
   useLayoutEffect(() => {
     const controls = control.current;
     if (!controls || !focus.serial || !focus.target) return;
     const match = epoch.objects.find(o => o.orbit.entry.spkid === focus.target);
-    if (!match) return;
+    if (!match && !(focus.target === "301" && moon)) return;
     if (!original.current) original.current = currentView();
-    const target = new THREE.Vector3(...bodyPosition(match, mode));
+    const target = match ? new THREE.Vector3(...bodyPosition(match, mode))
+      : new THREE.Vector3(...moonPosition(moon!.sample, mode === "near-earth" ? "earth" : "sun"));
     const direction = camera.position.clone().sub(controls.target).normalize();
     if (direction.lengthSq() < 0.1) direction.set(0, 0.55, 1).normalize();
     const frame = encounterFrame(epoch.objects.map(o => bodyPosition(o, mode)),
@@ -147,24 +155,44 @@ function screenRadius(world: THREE.Vector3, camera: THREE.Camera, height: number
   return perPixel * pixels;
 }
 
-function DotBody({ at, body, onHover }: { at: [number, number, number]; body: "earth" | "sun"; onHover: (hover?: HoverInfo) => void }) {
+const NASA_EARTH_TEXTURE = "https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a002900/a002915/bluemarble-1024.png";
+
+function DotBody({ at, body, onHover, stage }: {
+  at: [number, number, number]; body: "earth" | "sun" | "moon";
+  onHover: (hover?: HoverInfo) => void;
+  stage: "home" | "detail";
+}) {
   const mesh = useRef<THREE.Mesh>(null);
   const halo = useRef<THREE.Mesh>(null);
   const { gl } = useThree();
   const { camera, size } = useThree();
+  const [earthTexture, setEarthTexture] = useState<THREE.Texture | undefined>();
+  useEffect(() => {
+    if (body !== "earth") return;
+    let mounted = true;
+    const loader = new THREE.TextureLoader();
+    loader.setCrossOrigin("anonymous");
+    loader.load(NASA_EARTH_TEXTURE, texture => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      if (mounted) setEarthTexture(texture);
+      else texture.dispose();
+    }, undefined, () => { if (mounted) setEarthTexture(undefined); });
+    return () => { mounted = false; };
+  }, [body]);
   useFrame(() => {
     const node = mesh.current;
     if (!node) return;
     const radius = screenRadius(node.getWorldPosition(new THREE.Vector3()), camera, size.height,
-      body === "earth" ? 9 : 12);
+      body === "earth" ? (stage === "home" ? 46 : 26) : body === "moon" ? (stage === "home" ? 9 : 8) : 14);
     node.scale.setScalar(radius);
     halo.current?.scale.setScalar(radius * 1.65);
   });
   const isEarth = body === "earth";
+  const isMoon = body === "moon";
   return <group position={at}>
     <mesh ref={halo} raycast={() => null}>
       <sphereGeometry args={[1, 24, 16]} />
-      <meshBasicMaterial color={isEarth ? "#5ecfff" : "#ffd58e"} transparent
+      <meshBasicMaterial color={isEarth ? "#5ecfff" : isMoon ? "#c4d2e7" : "#ffd58e"} transparent
         opacity={0.10} depthWrite={false} blending={THREE.AdditiveBlending} />
     </mesh>
     <mesh ref={mesh}
@@ -176,8 +204,9 @@ function DotBody({ at, body, onHover }: { at: [number, number, number]; body: "e
       onPointerOut={event => { event.stopPropagation(); onHover(undefined); gl.domElement.style.cursor = ""; }}>
       <sphereGeometry args={[1, 32, 24]} />
       {isEarth
-        ? <meshStandardMaterial color="#2789c5" emissive="#0b528d"
-            emissiveIntensity={0.65} metalness={0.15} roughness={0.65}/>
+        ? <meshStandardMaterial map={earthTexture ?? null} color={earthTexture ? "#ffffff" : "#2789c5"}
+            emissive="#10273c" emissiveIntensity={0.25} roughness={0.84}/>
+        : isMoon ? <meshStandardMaterial color="#abb8c7" roughness={1}/>
         : <meshBasicMaterial color="#ffe0a6" />}
     </mesh>
   </group>;
@@ -244,20 +273,28 @@ function Asteroid({ item, selected, onSelect, onHover, mode }: {
 }
 
 function World(props: OverviewSceneProps) {
-  const { epoch, selected, isolated, onSelect, mode, showGuides, showTrails, onHover } = props;
+  const { epoch, selected, isolated, onSelect, mode, showGuides, showTrails,
+    onHover, moon, showMoon, showMoonPath, stage } = props;
   const [hovered, setHovered] = useState<string>();
   const objects = epoch.objects;
   const origin: ViewOrigin = mode === "near-earth" ? "earth" : "sun";
   const earth = position(objects[0].sample, "earth", origin);
   return <>
     <CameraControl epoch={epoch} focus={props.focus}
-      restore={props.restore} mode={mode} />
+      restore={props.restore} mode={mode} stage={stage} moon={moon} />
     <color attach="background" args={["#050813"]} />
     <Stars radius={160} depth={70} count={2600} factor={2.2} saturation={0.4} fade speed={0.15}/>
-    <ambientLight intensity={0.95}/>
+    <ambientLight intensity={0.75}/>
+    <directionalLight position={[4, 3, 5]} intensity={1.8}/>
     <pointLight position={position(objects[0].sample, "sun", origin)} intensity={3.5} />
-    {mode === "heliocentric" && <DotBody at={[0, 0, 0]} body="sun" onHover={onHover}/>}
-    <DotBody at={earth} body="earth" onHover={onHover}/>
+    {mode === "heliocentric" && <DotBody at={[0, 0, 0]} body="sun" onHover={onHover} stage={stage}/>}
+    <DotBody at={earth} body="earth" onHover={onHover} stage={stage}/>
+    {showMoon && moon && <DotBody
+      at={moonPosition(moon.sample, origin)} body="moon" onHover={onHover} stage={stage}/>} 
+    {showMoon && showMoonPath && moon && moon.track.length > 1 && <Line
+      points={moon.track.map(sample => moonPosition(sample, origin))}
+      color="#c6d9ee" lineWidth={1.5} transparent opacity={0.76}
+      depthWrite={false} raycast={() => null}/>}
     {showGuides && (mode === "near-earth"
       ? <group position={earth}>
           <ReferenceRing radius={LD_KM / AU_KM} opacity={0.29}/>
