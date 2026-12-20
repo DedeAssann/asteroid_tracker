@@ -227,13 +227,18 @@ function World(props: OverviewSceneProps) {
   const objects = epoch.objects;
   const origin: ViewOrigin = mode === "near-earth" ? "earth" : "sun";
   const earth = position(objects[0].sample, "earth", origin);
+  // A directional light needs a distinct Earth target in heliocentric mode;
+  // pointing Sun at the origin would give a zero-length lighting direction.
+  const solarTarget = useMemo(() => new THREE.Object3D(), []);
   return <>
     <CameraControl epoch={epoch} focus={props.focus}
       restore={props.restore} mode={mode} stage={stage} moon={moon} />
     <color attach="background" args={["#010207"]} />
     <Starfield />
     <ambientLight intensity={0.055} />
-    <directionalLight position={position(objects[0].sample, "sun", origin)} intensity={2.3} />
+    <primitive object={solarTarget} position={earth} />
+    <directionalLight position={position(objects[0].sample, "sun", origin)}
+      target={solarTarget} intensity={2.3} />
     {mode === "heliocentric" && <CelestialBody body="sun" position={[0, 0, 0]}
       mode={sizeMode} onHover={onHover} />}
     <CelestialBody body="earth" position={earth} mode={sizeMode} onHover={onHover} />
