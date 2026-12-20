@@ -53,3 +53,11 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --retry 20 --retry-all-errors --retry-delay 1 --max-time 3 -fsS http://127.0.0.1:4173/asteroid_tracker/ >/dev/null
           python web/test/overview_smoke.py
+      - name: Save real browser screenshot evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: orbital-atlas-synthetic-visual-screenshots
+          path: web/test/visual-captures/*.png
+          if-no-files-found: warn
+          retention-days: 14
