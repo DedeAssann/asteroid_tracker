@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSPropertie
 import type { Entry } from "./catalogue.ts";
 import { resolveEpochs } from "./epochResolver.ts";
 import { loadOverview, type OverviewLoad, MAX_OVERVIEW_ENTRIES } from "./multiObject.ts";
+import { resolveMoonIndex } from "./overviewMoon.ts";
 import type { CameraAction, HoverInfo } from "./OverviewScene.tsx";
 import type { FrameMode } from "./overviewFraming.ts";
 import "./overview.css";
@@ -17,6 +18,7 @@ export function Overview({ entries, base, openSingle }: {
   openSingle: (entry: Entry) => void;
 }) {
   const [inventory, setInventory] = useState<OverviewLoad | undefined>();
+  const [stage, setStage] = useState<"home" | "detail">("home");
   const [loadingError, setLoadingError] = useState<string>();
   const [at, setAt] = useState(0);
   const [selected, setSelected] = useState<string>();
@@ -26,13 +28,15 @@ export function Overview({ entries, base, openSingle }: {
   const [restore, setRestore] = useState(0);
   const [search, setSearch] = useState("");
   const [hover, setHover] = useState<HoverInfo>();
-  const [panelOpen, setPanelOpen] = useState(true);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(4);
   const [showGuides, setShowGuides] = useState(true);
   const [showTrails, setShowTrails] = useState(true);
+  const [showMoon, setShowMoon] = useState(true);
+  const [showMoonPath, setShowMoonPath] = useState(true);
   const [immersive, setImmersive] = useState(false);
   const selectedRef = useRef<string | undefined>(undefined);
 
@@ -53,8 +57,16 @@ export function Overview({ entries, base, openSingle }: {
   const testFixture = inventory?.orbits.some((orbit) =>
     orbit.data.limitations.includes("SYNTHETIC TEST FIXTURE ONLY"));
   const epochs = result.epochs;
+  const moonIndex = useMemo(() => resolveMoonIndex(inventory?.orbits ?? []), [inventory]);
+
   const max = Math.max(0, epochs.length - 1);
   const epoch = epochs[Math.min(at, max)];
+  const moon = epoch ? moonIndex.epochs.get(epoch.jd) : undefined;
+  useEffect(() => {
+    if (!inventory) return;
+    const withMoon = epochs.findIndex(e => moonIndex.epochs.has(e.jd));
+    if (withMoon > 0) setAt(withMoon);
+  }, [inventory, epochs, moonIndex]);
   useEffect(() => {
     if (!epoch) return;
     if (!selectedRef.current) {
@@ -75,6 +87,9 @@ export function Overview({ entries, base, openSingle }: {
   const seek = (next: number) => setAt(Math.max(0, Math.min(max, next)));
   const focusSelected = () => {
     if (current) setFocus(s => ({ target: current.orbit.entry.spkid, serial: s.serial + 1 }));
+  };
+  const enterDetail = (nextMode: FrameMode = "near-earth") => {
+    setStage("detail"); setFrameMode(nextMode);
   };
   const returnOverview = () => {
     setIsolated(false);
@@ -110,7 +125,9 @@ export function Overview({ entries, base, openSingle }: {
       {epoch ? <Suspense fallback={<div className="notice">Preparing verified scene…</div>}>
         <OverviewScene epoch={epoch} selected={selected} isolated={isolated}
           onSelect={choose} focus={focus} restore={restore} mode={frameMode}
-          showGuides={showGuides} showTrails={showTrails} onHover={setHover} />
+          showGuides={showGuides && stage === "detail"} showTrails={showTrails}
+          moon={moon} showMoon={showMoon} showMoonPath={showMoonPath}
+          stage={stage} onHover={setHover} />
       </Suspense> : <div className="notice" role="status">
         {!inventory && !loadingError ? "Verifying catalogue datasets…" :
           loadingError ?? "No common verified epoch for two asteroids. Use the single-object inspector or acquire matching Horizons grids."}
@@ -132,12 +149,14 @@ export function Overview({ entries, base, openSingle }: {
         <span className="atlas-version">/ 0.5</span>
       </div>
       <nav className="atlas-navigation" aria-label="Viewing mode">
-        <button className={frameMode === "heliocentric" ? "atlas-tab active" : "atlas-tab"}
-          aria-pressed={frameMode === "heliocentric"}
-          onClick={() => setFrameMode("heliocentric")}>Orbital context</button>
-        <button className={frameMode === "near-earth" ? "atlas-tab active" : "atlas-tab"}
-          aria-pressed={frameMode === "near-earth"}
-          onClick={() => setFrameMode("near-earth")}>Encounter detail</button>
+        <button className={stage === "home" ? "atlas-tab active" : "atlas-tab"}
+          aria-pressed={stage === "home"} onClick={() => setStage("home")}>Home</button>
+        <button className={stage === "detail" && frameMode === "heliocentric" ? "atlas-tab active" : "atlas-tab"}
+          aria-pressed={stage === "detail" && frameMode === "heliocentric"}
+          onClick={() => enterDetail("heliocentric")}>Orbital context</button>
+        <button className={stage === "detail" && frameMode === "near-earth" ? "atlas-tab active" : "atlas-tab"}
+          aria-pressed={stage === "detail" && frameMode === "near-earth"}
+          onClick={() => enterDetail("near-earth")}>Encounter detail</button>
       </nav>
       <div className="atlas-header-right">
         <span className="atlas-source"><i aria-hidden="true" />
@@ -145,13 +164,13 @@ export function Overview({ entries, base, openSingle }: {
         <button className="atlas-icon-button" aria-label="Toggle immersive mode"
           aria-pressed={immersive} onClick={() => setImmersive(v => !v)}
           title="Toggle immersive mode">⛶</button>
-        <button className="atlas-open-inspector" onClick={() => openSingle(fallback)}>
-          Single-object inspector <span aria-hidden="true">↗</span>
+        <button className="atlas-open-inspector" onClick={() => stage === "home" ? enterDetail() : openSingle(fallback)}>
+          {stage === "home" ? "Explore" : "Single-object inspector"} <span aria-hidden="true">↗</span>
         </button>
       </div>
     </header>
 
-    <section className="atlas-hero" aria-label="Explorer introduction">
+    {stage === "home" && <section className="atlas-hero atlas-home-hero" aria-label="Explorer introduction">
       <p className="atlas-eyebrow"><span className="atlas-emblem">✦</span> SCIENTIFIC ORBITAL ATLAS <span className="atlas-slim-rule" /></p>
       <h1>{frameMode === "near-earth" ? <>Closer than <em>you think.</em></> : <>An atlas of <em>motion.</em></>}</h1>
       <p>{frameMode === "near-earth"
@@ -162,9 +181,12 @@ export function Overview({ entries, base, openSingle }: {
         <span><b>{epochs.length}</b> SHARED EPOCHS</span>
         <span><b>TDB</b> TIME STANDARD</span>
       </div>
-    </section>
+      <button className="atlas-home-cta" onClick={() => enterDetail("near-earth")}>Explore Earth encounters <span aria-hidden="true">↗</span></button>
+      <button className="atlas-home-secondary" onClick={() => enterDetail("heliocentric")}>Explore orbital context</button>
+      <p className="atlas-moon-indicator">{moon ? "MOON 301 · VERIFIED HORIZONS EPHEMERIS" : "MOON EPHEMERIS UNAVAILABLE AT THIS EPOCH"}</p>
+    </section>}
 
-    <section className={"atlas-rail" + (panelOpen ? "" : " folded")} aria-label="Asteroid selection">
+    {stage === "detail" && <section className={"atlas-rail" + (panelOpen ? "" : " folded")} aria-label="Asteroid selection">
       <div className="atlas-rail-head">
         <div><span className="atlas-eyebrow">01 / OBJECT INDEX</span>
           {panelOpen && <h2>Objects <small>· {coverage} objects</small></h2>}</div>
@@ -197,13 +219,16 @@ export function Overview({ entries, base, openSingle }: {
           <button disabled={!epoch} className="atlas-return" onClick={returnOverview}>↶ &nbsp; Return to overview</button>
         </div>
         <div className="atlas-rail-footer">
-          <button aria-pressed={showGuides} onClick={() => setShowGuides(v => !v)}>Reference guides <span>{showGuides ? "ON" : "OFF"}</span></button>
+          <button aria-pressed={showGuides} onClick={() => setShowGuides(v => !v)}>LD reference guides <span>{showGuides ? "ON" : "OFF"}</span></button>
           <button aria-pressed={showTrails} onClick={() => setShowTrails(v => !v)}>Horizons trails <span>{showTrails ? "ON" : "OFF"}</span></button>
+          <button aria-pressed={showMoon} onClick={() => setShowMoon(v => !v)}>Moon {moon ? "(301)" : "(unavailable)"} <span>{showMoon ? "ON" : "OFF"}</span></button>
+          <button aria-pressed={showMoonPath} onClick={() => setShowMoonPath(v => !v)}>Moon Horizons arc <span>{showMoonPath ? "ON" : "OFF"}</span></button>
+          {!moon && <p className="atlas-empty">No verified Moon position at this JD. No synthetic orbit displayed.</p>}
         </div>
       </>}
-    </section>
+    </section>}
 
-    <aside className={"atlas-inspector" + (inspectorOpen ? "" : " folded")} aria-label="Selected asteroid details">
+    {stage === "detail" && <aside className={"atlas-inspector" + (inspectorOpen ? "" : " folded")} aria-label="Selected asteroid details">
       <div className="atlas-inspector-title">
         <span className="atlas-eyebrow">02 / OBJECT TELEMETRY</span>
         <button className="atlas-icon-button" aria-label={inspectorOpen ? "Collapse inspector" : "Expand inspector"}
@@ -240,15 +265,15 @@ export function Overview({ entries, base, openSingle }: {
           </button>
         </> : <p className="atlas-empty">No verified position for this selection at the current epoch.</p>}
       </>}
-    </aside>
+    </aside>}
 
-    <div className="atlas-legend" aria-label="Visualization reference">
+    {stage === "detail" && <div className="atlas-legend" aria-label="Visualization reference">
       <span className="atlas-legend-dash" /> ACTUAL HORIZONS SAMPLES
       {frameMode === "near-earth" && showGuides && <><span className="atlas-legend-ring"/> LUNAR-DISTANCE GUIDES</>}
       <span className="atlas-legend-dot"/> SYMBOLIC MARKERS
-    </div>
+    </div>}
 
-    <footer className="atlas-timeline" aria-label="Shared timeline">
+    {stage === "detail" && <footer className="atlas-timeline" aria-label="Shared timeline">
       <div className="atlas-time-top">
         <div><span className="atlas-eyebrow">03 / TIME NAVIGATION</span>
           <strong>{date || (epoch ? "JD " + epoch.jd : "No shared epoch")}</strong>
@@ -281,7 +306,7 @@ export function Overview({ entries, base, openSingle }: {
         {result.skipped.map((reason, i) => <p key={i}>{reason}</p>)}
         {rejected > 0 && <p>{rejected} epochs rejected because Earth reference states differ.</p>}
       </details>}
-    </footer>
-    <div className="atlas-disclosure">ILLUSTRATIVE BODY SIZES · VERIFIED POSITIONS ONLY · SHORT TRAJECTORY WINDOWS</div>
+    </footer>}
+    <div className="atlas-disclosure">ENHANCED BODY SIZES · NASA BLUE MARBLE IMAGE · VERIFIED POSITIONS · TDB</div>
   </main>;
 }
