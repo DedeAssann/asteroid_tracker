@@ -159,6 +159,7 @@ function screenRadius(world: THREE.Vector3, camera: THREE.Camera, height: number
 // Bundled geographic Earth texture from the Three.js example assets (MIT-licensed distribution).
 // Geographical appearance is illustrative; no real-time Earth rotation model.
 const EARTH_TEXTURE = import.meta.env.BASE_URL + "textures/earth-globe.jpg";
+const MOON_TEXTURE = import.meta.env.BASE_URL + "textures/moon-surface.jpg";
 
 function DotBody({ at, body, onHover, stage, onSelectMoon }: {
   at: [number, number, number]; body: "earth" | "sun" | "moon";
@@ -170,18 +171,24 @@ function DotBody({ at, body, onHover, stage, onSelectMoon }: {
   const halo = useRef<THREE.Mesh>(null);
   const { gl } = useThree();
   const { camera, size } = useThree();
-  const [earthTexture, setEarthTexture] = useState<THREE.Texture | undefined>();
+  const [surfaceTexture, setSurfaceTexture] = useState<THREE.Texture | undefined>();
   useEffect(() => {
-    if (body !== "earth") return;
+    if (body !== "earth" && body !== "moon") return;
     let mounted = true;
     const loader = new THREE.TextureLoader();
     loader.setCrossOrigin("anonymous");
-    loader.load(EARTH_TEXTURE, texture => {
+    let textureRef: THREE.Texture | undefined;
+    loader.load(body === "earth" ? EARTH_TEXTURE : MOON_TEXTURE, texture => {
       texture.colorSpace = THREE.SRGBColorSpace;
-      if (mounted) setEarthTexture(texture);
+      textureRef = texture;
+      if (mounted) setSurfaceTexture(texture);
       else texture.dispose();
-    }, undefined, () => { if (mounted) setEarthTexture(undefined); });
-    return () => { mounted = false; };
+    }, undefined, () => { if (mounted) setSurfaceTexture(undefined); });
+    return () => {
+      mounted = false;
+      setSurfaceTexture(undefined);
+      textureRef?.dispose();
+    };
   }, [body]);
   useFrame(() => {
     const node = mesh.current;
@@ -209,9 +216,10 @@ function DotBody({ at, body, onHover, stage, onSelectMoon }: {
       onClick={event => { if (isMoon && onSelectMoon) { event.stopPropagation(); onSelectMoon(); } }}>
       <sphereGeometry args={[1, 32, 24]} />
       {isEarth
-        ? <meshStandardMaterial map={earthTexture ?? null} color={earthTexture ? "#ffffff" : "#2789c5"}
+        ? <meshStandardMaterial map={surfaceTexture ?? null} color={surfaceTexture ? "#ffffff" : "#2789c5"}
             emissive="#10273c" emissiveIntensity={0.25} roughness={0.84}/>
-        : isMoon ? <meshStandardMaterial color="#abb8c7" roughness={1}/>
+        : isMoon ? <meshStandardMaterial map={surfaceTexture ?? null}
+            color={surfaceTexture ? "#ffffff" : "#abb8c7"} roughness={1}/>
         : <meshBasicMaterial color="#ffe0a6" />}
     </mesh>
   </group>;
