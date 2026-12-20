@@ -104,4 +104,15 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
     run(browser, False)
     run(browser, True)
+
+    fallback = browser.new_page(viewport={"width": 900, "height": 650})
+    errors = []
+    fallback.on("pageerror", lambda error: errors.append(str(error)))
+    fallback.route("**/textures/*.jpg", lambda route: route.abort())
+    fallback.goto(URL)
+    expect(fallback.get_by_role("button", name="Explore Earth encounters")).to_be_visible(timeout=20000)
+    fallback.get_by_role("button", name="Explore Earth encounters").click()
+    expect(fallback.get_by_role("region", name="Asteroid selection")).to_be_visible()
+    assert not errors, errors
+    fallback.close()
     browser.close()
