@@ -54,6 +54,30 @@ for number, shift in ((900001, 0), (900002, 15_000_000)):
             },
         }
     doc["sources"] = sources
+    if number == 900001:
+        # Explicitly fabricated lunar samples for UI testing only. These are
+        # never presented as genuine Horizons acquisitions or published assets.
+        moon_source = deepcopy(sources["earth"])
+        moon_source["requested_identity"]["designation"] = "Moon"
+        moon_source["resolved_identity"]["horizons_command"] = "301"
+        moon_source["resolved_identity"]["horizons_resolved_target"] = "Moon (301)"
+        moon_source["effective_configuration"]["target"]["command"] = "301"
+        moon_source["raw"]["sha256"] = "d" * 64
+        lunar_samples = []
+        for sample in doc["samples"]:
+            earth = list(map(float, sample["earth"]))
+            lunar_samples.append({
+                "jd_tdb": sample["jd_tdb"],
+                "position_km": [str(earth[0] + 384400), str(earth[1]), str(earth[2])],
+                "geocentric_km": ["384400", "0", "0"],
+                "earth_moon_km": "384400",
+                "asteroid_moon_km": "500000",
+            })
+        doc["lunar"] = {
+            "schema": 1,
+            "source": moon_source,
+            "samples": lunar_samples,
+        }
     raw = json.dumps(doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     digest = sha256(raw).hexdigest()
     dataset_path = public / "datasets" / (digest + ".json")
@@ -69,7 +93,7 @@ for number, shift in ((900001, 0), (900002, 15_000_000)):
             body: {key: sources[body][key] for key in ("source", "acquired_at_utc")}
             for body in ("earth", "asteroid")
         },
-        "features": {"cad_encounters": False, "orbital_profile": False, "lunar": False},
+        "features": {"cad_encounters": False, "orbital_profile": False, "lunar": number == 900001},
     })
 raw = json.dumps({"schema": 1, "entries": entries},
                  separators=(",", ":"), ensure_ascii=False).encode("utf-8")
