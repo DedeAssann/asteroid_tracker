@@ -60,3 +60,13 @@ export function resolveMoonIndex(orbits: VerifiedOrbit[]): MoonIndex {
   }
   return { epochs, conflicts, sourceCount };
 }
+
+/** Constrain a shared-asteroid timeline to epochs with verified lunar samples.
+ * No interpolation. If there is no overlap the caller should surface a
+ * clear unavailable state or explicitly fall back to the full timeline.
+ */
+export function moonCoveredEpochs<T extends { jd: string }>(
+  epochs: readonly T[], moon: MoonIndex,
+): T[] {
+  return epochs.filter(epoch => moon.epochs.has(epoch.jd));
+}
