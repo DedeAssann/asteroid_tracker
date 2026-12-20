@@ -21,6 +21,7 @@ export type OverviewSceneProps = {
   selected?: string;
   isolated: boolean;
   onSelect: (spkid: string) => void;
+  onSelectMoon: () => void;
   focus: CameraAction;
   restore: number;
   mode: FrameMode;
@@ -159,9 +160,10 @@ function screenRadius(world: THREE.Vector3, camera: THREE.Camera, height: number
 // Geographical appearance is illustrative; no real-time Earth rotation model.
 const EARTH_TEXTURE = import.meta.env.BASE_URL + "textures/earth-globe.jpg";
 
-function DotBody({ at, body, onHover, stage }: {
+function DotBody({ at, body, onHover, stage, onSelectMoon }: {
   at: [number, number, number]; body: "earth" | "sun" | "moon";
   onHover: (hover?: HoverInfo) => void;
+  onSelectMoon?: () => void;
   stage: "home" | "detail";
 }) {
   const mesh = useRef<THREE.Mesh>(null);
@@ -203,7 +205,8 @@ function DotBody({ at, body, onHover, stage }: {
         gl.domElement.style.cursor = "pointer";
         onHover({ kind: "body", id: body, x: event.nativeEvent.clientX, y: event.nativeEvent.clientY });
       }}
-      onPointerOut={event => { event.stopPropagation(); onHover(undefined); gl.domElement.style.cursor = ""; }}>
+      onPointerOut={event => { event.stopPropagation(); onHover(undefined); gl.domElement.style.cursor = ""; }}
+      onClick={event => { if (isMoon && onSelectMoon) { event.stopPropagation(); onSelectMoon(); } }}>
       <sphereGeometry args={[1, 32, 24]} />
       {isEarth
         ? <meshStandardMaterial map={earthTexture ?? null} color={earthTexture ? "#ffffff" : "#2789c5"}
@@ -292,7 +295,8 @@ function World(props: OverviewSceneProps) {
     {mode === "heliocentric" && <DotBody at={[0, 0, 0]} body="sun" onHover={onHover} stage={stage}/>}
     <DotBody at={earth} body="earth" onHover={onHover} stage={stage}/>
     {showMoon && moon && <DotBody
-      at={moonPosition(moon.sample, origin)} body="moon" onHover={onHover} stage={stage}/>} 
+      at={moonPosition(moon.sample, origin)} body="moon" onHover={onHover}
+      onSelectMoon={props.onSelectMoon} stage={stage}/>} 
     {showMoon && showMoonPath && moon && moon.track.length > 1 && <Line
       points={moon.track.map(sample => moonPosition(sample, origin))}
       color="#c6d9ee" lineWidth={1.5} transparent opacity={0.76}
