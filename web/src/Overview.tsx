@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSPropertie
 import type { Entry } from "./catalogue.ts";
 import { resolveEpochs } from "./epochResolver.ts";
 import { loadOverview, type OverviewLoad, MAX_OVERVIEW_ENTRIES } from "./multiObject.ts";
-import type { CameraAction } from "./OverviewScene.tsx";
+import type { CameraAction, HoverInfo } from "./OverviewScene.tsx";
 import type { FrameMode } from "./overviewFraming.ts";
 import "./overview.css";
 
@@ -25,6 +25,7 @@ export function Overview({ entries, base, openSingle }: {
   const [focus, setFocus] = useState<CameraAction>({ serial: 0 });
   const [restore, setRestore] = useState(0);
   const [search, setSearch] = useState("");
+  const [hover, setHover] = useState<HoverInfo>();
   const [panelOpen, setPanelOpen] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -62,6 +63,9 @@ export function Overview({ entries, base, openSingle }: {
     }
   }, [epoch]);
   const current = epoch?.objects.find(item => item.orbit.entry.spkid === selected);
+  const hoverItem = hover?.kind === "asteroid"
+    ? epoch?.objects.find(item => item.orbit.entry.spkid === hover.id) : undefined;
+  useEffect(() => { setHover(undefined); }, [frameMode, epoch?.jd]);
   const visible = epoch?.objects.filter(o =>
     o.orbit.entry.designation.toLowerCase().includes(search.toLowerCase()) ||
     o.orbit.entry.spkid.includes(search)) ?? [];
@@ -106,12 +110,20 @@ export function Overview({ entries, base, openSingle }: {
       {epoch ? <Suspense fallback={<div className="notice">Preparing verified scene…</div>}>
         <OverviewScene epoch={epoch} selected={selected} isolated={isolated}
           onSelect={choose} focus={focus} restore={restore} mode={frameMode}
-          showGuides={showGuides} showTrails={showTrails} />
+          showGuides={showGuides} showTrails={showTrails} onHover={setHover} />
       </Suspense> : <div className="notice" role="status">
         {!inventory && !loadingError ? "Verifying catalogue datasets…" :
           loadingError ?? "No common verified epoch for two asteroids. Use the single-object inspector or acquire matching Horizons grids."}
       </div>}
     </div>
+
+    {hover && <div className="atlas-pointer-card" role="status"
+      style={{ left: Math.max(12, Math.min(hover.x + 19, window.innerWidth - 235)),
+        top: Math.max(90, Math.min(hover.y - 28, window.innerHeight - 130)) }}>
+      <span className="atlas-tooltip-eyebrow">{hover.kind === "asteroid" ? "JPL VERIFIED / SPK " + hover.id : "REFERENCE BODY"}</span>
+      <strong>{hoverItem?.orbit.entry.designation ?? hover.id.toUpperCase()}</strong>
+      {hoverItem && <small>{display(String(Number(hoverItem.sample.distance_km) / 384400), 2)} LD from Earth</small>}
+    </div>}
 
     <header className="atlas-header">
       <div className="atlas-brand" aria-label="Orbit Explorer">
