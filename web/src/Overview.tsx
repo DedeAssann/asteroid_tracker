@@ -75,6 +75,7 @@ export function Overview({ entries, base, openSingle }: {
     }
   }, [epoch]);
   const current = epoch?.objects.find(item => item.orbit.entry.spkid === selected);
+  const moonSelected = selected === "301" && !!moon && showMoon;
   const hoverItem = hover?.kind === "asteroid"
     ? epoch?.objects.find(item => item.orbit.entry.spkid === hover.id) : undefined;
   useEffect(() => { setHover(undefined); }, [frameMode, epoch?.jd]);
@@ -86,7 +87,8 @@ export function Overview({ entries, base, openSingle }: {
   const choose = (spkid: string) => { selectedRef.current = spkid; setSelected(spkid); };
   const seek = (next: number) => setAt(Math.max(0, Math.min(max, next)));
   const focusSelected = () => {
-    if (current) setFocus(s => ({ target: current.orbit.entry.spkid, serial: s.serial + 1 }));
+    if (moonSelected) setFocus(s => ({ target: "301", serial: s.serial + 1 }));
+    else if (current) setFocus(s => ({ target: current.orbit.entry.spkid, serial: s.serial + 1 }));
   };
   const enterDetail = (nextMode: FrameMode = "near-earth") => {
     setStage("detail"); setFrameMode(nextMode);
@@ -125,6 +127,7 @@ export function Overview({ entries, base, openSingle }: {
       {epoch ? <Suspense fallback={<div className="notice">Preparing verified scene…</div>}>
         <OverviewScene epoch={epoch} selected={selected} isolated={isolated}
           onSelect={spkid => { choose(spkid); if (stage === "home") enterDetail(); }}
+          onSelectMoon={() => { choose("301"); setInspectorOpen(true); if (stage === "home") enterDetail(); }}
           focus={focus} restore={restore} mode={frameMode}
           showGuides={showGuides && stage === "detail"} showTrails={showTrails}
           moon={moon} showMoon={showMoon} showMoonPath={showMoonPath}
@@ -211,12 +214,20 @@ export function Overview({ entries, base, openSingle }: {
               <small>SPK {orbit.entry.spkid}</small></span>
             <span className="atlas-object-distance">{display(String(Number(sample.distance_km) / 384400), 2)}<small>LD</small></span>
           </button>)}
-          {epoch && !visible.length && <p className="atlas-empty">No objects match the filter.</p>}
+          {moon && showMoon && "moon 301".includes(search.toLowerCase()) && <button
+            className={"atlas-object-item" + (moonSelected ? " selected" : "")}
+            aria-pressed={moonSelected} onClick={() => choose("301")}>
+            <span className="atlas-object-dot atlas-moon-dot" aria-hidden="true"/>
+            <span className="atlas-object-name">Moon <small>JPL Horizons · 301</small></span>
+            <span className="atlas-object-distance">{display(moon.sample.earth_moon_km, 0)}<small>KM</small></span>
+          </button>}
+          {epoch && !visible.length && !(moon && showMoon && "moon 301".includes(search.toLowerCase())) &&
+            <p className="atlas-empty">No objects match the filter.</p>}
         </div>
         <div className="atlas-object-controls">
-          <button disabled={!current} aria-pressed={isolated} onClick={() => setIsolated(v => !v)}>
+          <button disabled={!current && !moonSelected} aria-pressed={isolated} onClick={() => setIsolated(v => !v)}>
             {isolated ? "Show all" : "Isolate"}</button>
-          <button disabled={!current} onClick={focusSelected}>Focus ↗</button>
+          <button disabled={!current && !moonSelected} onClick={focusSelected}>Focus ↗</button>
           <button disabled={!epoch} className="atlas-return" onClick={returnOverview}>↶ &nbsp; Return to overview</button>
         </div>
         <div className="atlas-rail-footer">
@@ -238,10 +249,27 @@ export function Overview({ entries, base, openSingle }: {
       {inspectorOpen && <>
         <div className="atlas-inspector-heading">
           <span className="atlas-inspector-ident">SELECTED BODY</span>
-          <h2>{selectedItem?.designation ?? "No selection"}</h2>
-          <p>SPK {selectedItem?.spkid ?? "—"} <span className="atlas-separator">/</span> NASA/JPL Horizons</p>
+          <h2>{moonSelected ? "Moon" : selectedItem?.designation ?? "No selection"}</h2>
+          <p>{moonSelected ? "COMMAND 301" : "SPK " + (selectedItem?.spkid ?? "—")}
+            <span className="atlas-separator">/</span> NASA/JPL Horizons</p>
         </div>
-        {current ? <>
+        {moonSelected ? <>
+          <div className="atlas-readout-feature">
+            <span>EARTH–MOON SEPARATION</span>
+            <strong>{display(moon.sample.earth_moon_km, 0)}<small> km</small></strong>
+            <p>{display(String(Number(moon.sample.earth_moon_km) / 384400), 3)} LD · verified sample</p>
+          </div>
+          <div className="atlas-data-grid"><div><span>EPHEMERIS</span>
+            <strong>{moon.source === "independent" ? "Independent" : "Synchronized"}</strong>
+            <small>JPL Horizons · Moon (301)</small></div>
+            <div><span>JD TDB</span><strong>{epoch.jd}</strong><small>exact sample epoch</small></div></div>
+          <details className="atlas-coordinates"><summary>Heliocentric coordinates <span>KM</span></summary>
+            {moon.sample.position_km.map((value, i) => <div key={i}>
+              <span>{"XYZ"[i]}</span><strong>{display(value)}</strong></div>)}
+          </details>
+          <p className="atlas-moon-source-note">Source: verified {moon.source} lunar ephemerides
+            from {moon.designation}. Positions are not interpolated.</p>
+        </> : current ? <>
           <div className="atlas-readout-feature">
             <span>EARTH SEPARATION</span>
             <strong>{display(current.sample.distance_km, 0)}<small> km</small></strong>
