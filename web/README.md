@@ -342,3 +342,43 @@ copy the catalogue and datasets from that directory's
 `test_lunar_export_offline_and_0/public` to web/public, and start Vite preview.
 Run `python test/lunar_smoke.py` from web with Playwright available. Keep these
 synthetic fixtures out of any real catalogue.
+
+## v0.5 — Verified Multi-Object Overview (draft)
+
+When a verified catalogue has at least two entries, Orbit Explorer opens in
+**Overview** mode. Independently exported Horizons datasets are loaded with
+SHA-256 and schema validation, bounded to three parallel requests and the first
+24 manifest entries. The UI explicitly reports excluded or failed entries.
+
+The browser computes a set of **exactly shared sample JD TDB epochs** from the
+original decimal text, not from rounded floating-point timestamps. An epoch is
+eligible only if at least two different SPK IDs have verified samples at that
+instant and Earth reference state components agree exactly after decimal
+normalization. Incompatible reference configurations are excluded. If no such
+epoch exists, the overview displays an explicit unavailable state: it never
+fills gaps by interpolation, synthetic orbital propagation, or reused positions
+from a different time.
+
+Use the shared time slider to inspect every eligible epoch. Click or tap an
+asteroid marker or choose one in the left list to select it; hover temporarily
+enlarges its **symbolic, non-physical-size marker**. **Isolate** hides other
+asteroids, **Focus** changes camera target, and **Return to overview** restores
+the previously saved camera position and reveals every eligible object.
+**Single-object inspector** opens the complete existing v0.4.5 viewer and its
+lunar functionality. That viewer has a **Multi-object overview** return action.
+Only data from the currently shared epoch contributes to the marker positions.
+Displayed orbit tracks are sampled polylines from the originating verified
+dataset (each may span a different time range); they are not computed orbits.
+
+### Constraints and extensions
+
+- Data import is limited to 24 catalogue entries in this initial milestone.
+- Whole-asteroid-population discovery, major-planet acquisition, belt graphics,
+  interpolation, and propagators are deliberately outside the milestone.
+- Exact Earth states can differ between independently acquired JPL solutions;
+  the affected epochs are excluded instead of silently choosing a reference.
+- Individual time coverage is never extended. Lack of a common epoch is not
+  solved by adjusting the visualization.
+- Run Node 24, `npm test`, `npm run build` and the Python regression suite
+  before approving the draft PR. Live JPL acquisitions are not required for
+  deterministic tests; use verified local archives for scientific acceptance.
