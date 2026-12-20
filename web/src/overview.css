@@ -341,3 +341,27 @@
 @media (prefers-reduced-motion: reduce) {
   .atlas * { transition-duration: 0.001ms !important; animation-duration: 0.001ms !important; }
 }
+
+/* Spatial annotations are HTML overlays at measured positions, never 3D-scaled text. */
+.atlas-body-name, .atlas-ring-caption {
+  pointer-events: none; user-select: none; white-space: nowrap;
+  font: 9px Consolas, monospace; letter-spacing: .16em;
+  color: #b6d5e8; text-shadow: 0 2px 6px #030816, 0 0 12px #070d21;
+  transform: translate(22px, -20px);
+}
+.atlas-ring-caption { color: #6facc2; font-size: 8px; letter-spacing: .10em;
+  transform: translate(22px, -13px); }
+.atlas-object-tooltip {
+  pointer-events: none; padding: 11px 15px; min-width: 175px;
+  white-space: nowrap; border-radius: 12px; border: 1px solid #aebfe163;
+  box-shadow: 0 12px 38px #000000a6, inset 0 1px #dcefff1e;
+  background: linear-gradient(140deg, #101d35f5, #080e1cf5);
+  backdrop-filter: blur(20px);
+  display: grid; gap: 5px;
+  transform: translate(110px, -50px);
+}
+.atlas-tooltip-eyebrow { font: 9px Consolas,monospace; color: #b3a5e8;
+  letter-spacing: .10em; }
+.atlas-object-tooltip strong { color: #edf6ff; font: 19px "Segoe UI",sans-serif;
+  font-weight: 350; letter-spacing: -.02em; }
+.atlas-object-tooltip small { color: #95b0c9; font: 10px Consolas,monospace; }
