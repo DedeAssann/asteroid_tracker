@@ -30,7 +30,7 @@ def run(browser, touch):
     expect(page.get_by_role("region", name="Explorer introduction")).to_be_visible(timeout=20000)
     expect(page.get_by_role("region", name="Asteroid selection")).to_have_count(0)
     expect(page.get_by_role("button", name="Explore Earth encounters")).to_be_visible()
-    page.wait_for_timeout(650)
+    page.wait_for_timeout(1600)
     capture(page, "home", touch)
     page.get_by_role("button", name="Explore Earth encounters").click()
     nav = page.get_by_role("region", name="Asteroid selection")
