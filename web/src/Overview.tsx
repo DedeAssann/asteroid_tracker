@@ -3,6 +3,7 @@ import type { Entry } from "./catalogue.ts";
 import { resolveEpochs } from "./epochResolver.ts";
 import { loadOverview, type OverviewLoad, MAX_OVERVIEW_ENTRIES } from "./multiObject.ts";
 import type { CameraAction } from "./OverviewScene.tsx";
+import type { FrameMode } from "./overviewFraming.ts";
 
 const OverviewScene = lazy(() => import("./OverviewScene.tsx"));
 const display = (x: string, digits = 2) =>
@@ -18,6 +19,7 @@ export function Overview({ entries, base, openSingle }: {
   const [at, setAt] = useState(0);
   const [selected, setSelected] = useState<string>();
   const [isolated, setIsolated] = useState(false);
+  const [frameMode, setFrameMode] = useState<FrameMode>("near-earth");
   const [focus, setFocus] = useState<CameraAction>({ serial: 0 });
   const [restore, setRestore] = useState(0);
   const [search, setSearch] = useState("");
@@ -59,7 +61,7 @@ export function Overview({ entries, base, openSingle }: {
     <div className="universe">
       {epoch ? <Suspense fallback={<div className="notice">Preparing overview…</div>}>
         <OverviewScene epoch={epoch} selected={selected} isolated={isolated}
-          onSelect={setSelected} focus={focus} restore={restore}/>
+          onSelect={setSelected} focus={focus} restore={restore} mode={frameMode}/>
       </Suspense> : <div className="notice" role="status">
         {!inventory && !loadingError ? "Verifying catalogue datasets…" :
           loadingError ?? "No common verified epoch for two asteroids. Use the single-object inspector or acquire matching Horizons grids."}
@@ -74,6 +76,13 @@ export function Overview({ entries, base, openSingle }: {
     </header>
     <section className="multi-nav glass" aria-label="Asteroid selection">
       <h3>Overview <small>· {epoch?.objects.length ?? 0} objects</small></h3>
+      <label className="multi-frame-control">Viewing scale
+        <select aria-label="Overview viewing scale" value={frameMode}
+          onChange={event => setFrameMode(event.target.value as FrameMode)}>
+          <option value="near-earth">Near-Earth detail</option>
+          <option value="heliocentric">Heliocentric context</option>
+        </select>
+      </label>
       <input type="search" aria-label="Filter visible asteroids" placeholder="Search designation or SPK"
         value={search} onChange={(e) => setSearch(e.target.value)}/>
       <div className="multi-list">
@@ -91,7 +100,7 @@ export function Overview({ entries, base, openSingle }: {
         <button disabled={!current} onClick={focusSelected}>Focus</button>
         <button onClick={returnOverview} disabled={!epoch}>Return to overview</button>
       </div>
-      <small>Markers are symbolic, not to scale. Hover enlarges a marker; click selects it.</small>
+      <small>Markers are screen-size symbols, not physical diameters. No object positions are displaced. At solar-system scale, close approaches may overlap visually; use Near-Earth detail to resolve them.</small>
     </section>
     <aside className="multi-inspector glass" aria-label="Selected asteroid details">
       <h3>{current?.orbit.entry.designation ?? "No selection"}</h3>
@@ -121,7 +130,7 @@ export function Overview({ entries, base, openSingle }: {
         <button aria-label="Next shared epoch" disabled={!epoch || at >= epochs.length - 1}
           onClick={() => setAt((v) => Math.min(epochs.length - 1, v + 1))}>▶</button>
       </div>
-      <small>Exact Horizons samples only · heliocentric J2000 ecliptic · no interpolation or extrapolation.</small>
+      <small>Exact Horizons samples only · {frameMode === "near-earth" ? "Earth-centered display" : "Sun-centered display"} · J2000 ecliptic · no interpolation or extrapolation.</small>
       {inventory && (inventory.failed.length > 0 || inventory.omitted > 0 ||
         result.skipped.length > 0 || result.rejectedEarthEpochs.length > 0) &&
         <details className="multi-warnings">
