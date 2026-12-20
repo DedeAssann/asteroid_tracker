@@ -8,7 +8,7 @@ CAPTURES = Path("web/test/visual-captures")
 CAPTURES.mkdir(parents=True, exist_ok=True)
 
 def capture(page, name, touch):
-    page.screenshot(path=str(CAPTURES / ("mobile-" if touch else "desktop-") + name + ".png"))
+    page.screenshot(path=str(CAPTURES / (("mobile-" if touch else "desktop-") + name + ".png")))
 
 def run(browser, touch):
     page = browser.new_page(viewport={"width": 390, "height": 844} if touch
