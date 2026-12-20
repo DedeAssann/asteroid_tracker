@@ -12,8 +12,16 @@ def run(browser, touch):
     phase = ["page-load"]
     page.on("pageerror", lambda e: errors.append(f"{phase[0]}: {e}\n{e.stack}"))
     page.goto(URL)
+    # Home must remain immersive, with science panels absent.
+    expect(page.get_by_role("region", name="Explorer introduction")).to_be_visible(timeout=20000)
+    expect(page.get_by_role("region", name="Asteroid selection")).to_have_count(0)
+    expect(page.get_by_role("button", name="Explore Earth encounters")).to_be_visible()
+    page.get_by_role("button", name="Explore Earth encounters").click()
     nav = page.get_by_role("region", name="Asteroid selection")
-    expect(nav).to_be_visible(timeout=20000)
+    expect(nav).to_be_visible(timeout=10000)
+    expect(page.get_by_role("region", name="Explorer introduction")).to_have_count(0)
+    expect(nav.get_by_role("button", name="Expand object list")).to_have_attribute("aria-expanded", "false")
+    nav.get_by_role("button", name="Expand object list").click()
     expect(nav).to_contain_text("2 objects")
     expect(page.get_by_text("No common verified epoch")).to_have_count(0)
     phase[0] = "object selection"
@@ -49,7 +57,9 @@ def run(browser, touch):
     expect(page.get_by_role("button", name="Multi-object overview")).to_be_visible(timeout=10000)
     phase[0] = "switching back to overview"
     page.get_by_role("button", name="Multi-object overview").click()
-    expect(nav).to_be_visible(timeout=10000)
+    expect(page.get_by_role("region", name="Explorer introduction")).to_be_visible(timeout=10000)
+    page.get_by_role("button", name="Encounter detail").click()
+    expect(page.get_by_role("region", name="Asteroid selection")).to_be_visible()
     assert not errors, errors
     page.close()
 
