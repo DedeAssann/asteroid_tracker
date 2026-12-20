@@ -21,8 +21,10 @@ def run(browser, touch):
     assert texture.ok and "image/jpeg" in texture.headers.get("content-type", ""), "Bundled Earth globe texture unavailable"
     normal_texture = page.request.get(URL + "textures/earth-normal-2k.jpg")
     assert normal_texture.ok and "image/jpeg" in normal_texture.headers.get("content-type", ""), "Bundled Earth normal texture unavailable"
-    moon_texture = page.request.get(URL + "textures/moon-surface.jpg")
+    moon_texture = page.request.get(URL + "textures/moon-surface-2k.jpg")
     assert moon_texture.ok and "image/jpeg" in moon_texture.headers.get("content-type", ""), "Bundled Moon texture unavailable"
+    sun_texture = page.request.get(URL + "textures/sun-surface-2k.jpg")
+    assert sun_texture.ok and "image/jpeg" in sun_texture.headers.get("content-type", ""), "Bundled Sun texture unavailable"
     page.goto(URL)
     # Home must remain immersive, with science panels absent.
     expect(page.get_by_role("region", name="Explorer introduction")).to_be_visible(timeout=20000)
