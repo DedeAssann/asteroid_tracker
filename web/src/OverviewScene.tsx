@@ -4,7 +4,10 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Line, OrbitControls, Stars } from "@react-three/drei";
+import { Line, OrbitControls } from "@react-three/drei";
+import { CelestialBody } from "./CelestialBody.tsx";
+import type { SizeMode } from "./bodySizing.ts";
+import { Starfield } from "./Starfield.tsx";
 import * as THREE from "three";
 import { position, type ViewOrigin } from "./data.ts";
 import { AU_KM, LD_KM, moonPosition } from "./lunar.ts";
@@ -31,6 +34,7 @@ export type OverviewSceneProps = {
   showMoon: boolean;
   showMoonPath: boolean;
   stage: "home" | "detail";
+  sizeMode: SizeMode;
   onHover: (hover?: HoverInfo) => void;
 };
 
@@ -156,74 +160,6 @@ function screenRadius(world: THREE.Vector3, camera: THREE.Camera, height: number
   return perPixel * pixels;
 }
 
-// Bundled geographic Earth texture from the Three.js example assets (MIT-licensed distribution).
-// Geographical appearance is illustrative; no real-time Earth rotation model.
-const EARTH_TEXTURE = import.meta.env.BASE_URL + "textures/earth-globe.jpg";
-const MOON_TEXTURE = import.meta.env.BASE_URL + "textures/moon-surface.jpg";
-
-function DotBody({ at, body, onHover, stage, onSelectMoon }: {
-  at: [number, number, number]; body: "earth" | "sun" | "moon";
-  onHover: (hover?: HoverInfo) => void;
-  onSelectMoon?: () => void;
-  stage: "home" | "detail";
-}) {
-  const mesh = useRef<THREE.Mesh>(null);
-  const halo = useRef<THREE.Mesh>(null);
-  const { gl } = useThree();
-  const { camera, size } = useThree();
-  const [surfaceTexture, setSurfaceTexture] = useState<THREE.Texture | undefined>();
-  useEffect(() => {
-    if (body !== "earth" && body !== "moon") return;
-    let mounted = true;
-    const loader = new THREE.TextureLoader();
-    loader.setCrossOrigin("anonymous");
-    let textureRef: THREE.Texture | undefined;
-    loader.load(body === "earth" ? EARTH_TEXTURE : MOON_TEXTURE, texture => {
-      texture.colorSpace = THREE.SRGBColorSpace;
-      textureRef = texture;
-      if (mounted) setSurfaceTexture(texture);
-      else texture.dispose();
-    }, undefined, () => { if (mounted) setSurfaceTexture(undefined); });
-    return () => {
-      mounted = false;
-      textureRef?.dispose();
-    };
-  }, [body]);
-  useFrame(() => {
-    const node = mesh.current;
-    if (!node) return;
-    const radius = screenRadius(node.getWorldPosition(new THREE.Vector3()), camera, size.height,
-      body === "earth" ? (stage === "home" ? 46 : 26) : body === "moon" ? (stage === "home" ? 9 : 8) : 14);
-    node.scale.setScalar(radius);
-    halo.current?.scale.setScalar(radius * 1.65);
-  });
-  const isEarth = body === "earth";
-  const isMoon = body === "moon";
-  return <group position={at}>
-    <mesh ref={halo} raycast={() => null}>
-      <sphereGeometry args={[1, 24, 16]} />
-      <meshBasicMaterial color={isEarth ? "#5ecfff" : isMoon ? "#c4d2e7" : "#ffd58e"} transparent
-        opacity={0.10} depthWrite={false} blending={THREE.AdditiveBlending} />
-    </mesh>
-    <mesh ref={mesh}
-      onPointerOver={event => {
-        event.stopPropagation();
-        gl.domElement.style.cursor = "pointer";
-        onHover({ kind: "body", id: body, x: event.nativeEvent.clientX, y: event.nativeEvent.clientY });
-      }}
-      onPointerOut={event => { event.stopPropagation(); onHover(undefined); gl.domElement.style.cursor = ""; }}
-      onClick={event => { if (isMoon && onSelectMoon) { event.stopPropagation(); onSelectMoon(); } }}>
-      <sphereGeometry args={[1, 32, 24]} />
-      {isEarth
-        ? <meshStandardMaterial map={surfaceTexture ?? null} color={surfaceTexture ? "#ffffff" : "#2789c5"}
-            emissive="#10273c" emissiveIntensity={0.25} roughness={0.84}/>
-        : isMoon ? <meshStandardMaterial map={surfaceTexture ?? null}
-            color={surfaceTexture ? "#ffffff" : "#abb8c7"} roughness={1}/>
-        : <meshBasicMaterial color="#ffe0a6" />}
-    </mesh>
-  </group>;
-}
-
 function ReferenceRing({ radius, opacity = 0.19 }: {
   radius: number; opacity?: number;
 }) {
@@ -286,7 +222,7 @@ function Asteroid({ item, selected, onSelect, onHover, mode }: {
 
 function World(props: OverviewSceneProps) {
   const { epoch, selected, isolated, onSelect, mode, showGuides, showTrails,
-    onHover, moon, showMoon, showMoonPath, stage } = props;
+    onHover, moon, showMoon, showMoonPath, sizeMode } = props;
   const [hovered, setHovered] = useState<string>();
   const objects = epoch.objects;
   const origin: ViewOrigin = mode === "near-earth" ? "earth" : "sun";
@@ -294,16 +230,16 @@ function World(props: OverviewSceneProps) {
   return <>
     <CameraControl epoch={epoch} focus={props.focus}
       restore={props.restore} mode={mode} stage={stage} moon={moon} />
-    <color attach="background" args={["#050813"]} />
-    <Stars radius={160} depth={70} count={2600} factor={2.2} saturation={0.4} fade speed={0.15}/>
-    <ambientLight intensity={0.75}/>
-    <directionalLight position={[4, 3, 5]} intensity={1.8}/>
-    <pointLight position={position(objects[0].sample, "sun", origin)} intensity={3.5} />
-    {mode === "heliocentric" && <DotBody at={[0, 0, 0]} body="sun" onHover={onHover} stage={stage}/>}
-    <DotBody at={earth} body="earth" onHover={onHover} stage={stage}/>
-    {showMoon && moon && <DotBody
-      at={moonPosition(moon.sample, origin)} body="moon" onHover={onHover}
-      onSelectMoon={props.onSelectMoon} stage={stage}/>} 
+    <color attach="background" args={["#010207"]} />
+    <Starfield />
+    <ambientLight intensity={0.055} />
+    <directionalLight position={position(objects[0].sample, "sun", origin)} intensity={2.3} />
+    {mode === "heliocentric" && <CelestialBody body="sun" position={[0, 0, 0]}
+      mode={sizeMode} onHover={onHover} />}
+    <CelestialBody body="earth" position={earth} mode={sizeMode} onHover={onHover} />
+    {showMoon && moon && <CelestialBody body="moon"
+      position={moonPosition(moon.sample, origin)} mode={sizeMode} onHover={onHover}
+      onSelect={props.onSelectMoon} />}
     {showMoon && showMoonPath && moon && moon.track.length > 1 && <Line
       points={moon.track.map(sample => moonPosition(sample, origin))}
       color="#c6d9ee" lineWidth={1.5} transparent opacity={0.76}
@@ -334,6 +270,11 @@ function World(props: OverviewSceneProps) {
 export default function OverviewScene(props: OverviewSceneProps) {
   return <Canvas onPointerMissed={() => props.onHover(undefined)} camera={{ position: [0, 1.5, 3.8], fov: 47, near: 0.00000001, far: 300 }}
     dpr={[1, 2]} gl={{ antialias: true, logarithmicDepthBuffer: true }}
+    onCreated={({ gl }) => {
+      gl.outputColorSpace = THREE.SRGBColorSpace;
+      gl.toneMapping = THREE.ACESFilmicToneMapping;
+      gl.toneMappingExposure = 0.9;
+    }}
     fallback={<p role="status">3D rendering unavailable; the verified object list remains accessible.</p>}>
     <World {...props}/>
   </Canvas>;
