@@ -18,7 +18,7 @@ export function bodySizing(body: Body, mode: SizeMode, auPerPixel: number) {
     // Explicit, non-physical screen-space radii. Solar glyph remains
     // visually dominant over Earth/Moon at comparable viewing distances.
     const visibilityFloor = auPerPixel * (
-      body === "sun" ? 66 : body === "earth" ? 25 : 8
+      body === "sun" ? 66 : body === "earth" ? 25 : 25 * 1737.4 / 6371
     );
     visual =
       mode === "physical" ? physical : Math.max(physical, visibilityFloor);
