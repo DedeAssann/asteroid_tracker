@@ -15,10 +15,11 @@ export function bodySizing(body: Body, mode: SizeMode, auPerPixel: number) {
   let visual = 6 * auPerPixel;
   if (body !== "asteroid") {
     const physical = BODY_RADIUS_KM[body] / AU_KM;
-    const visibilityFloor =
-      body === "sun"
-        ? 9 * auPerPixel
-        : (4 * auPerPixel * BODY_RADIUS_KM[body]) / BODY_RADIUS_KM.moon;
+    // Explicit, non-physical screen-space radii. Solar glyph remains
+    // visually dominant over Earth/Moon at comparable viewing distances.
+    const visibilityFloor = auPerPixel * (
+      body === "sun" ? 66 : body === "earth" ? 25 : 8
+    );
     visual =
       mode === "physical" ? physical : Math.max(physical, visibilityFloor);
   }
