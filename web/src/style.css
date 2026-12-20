@@ -652,3 +652,58 @@ input::-moz-range-progress {
 .scene-origin select {
   max-width: 100%;
 }
+
+
+/* v0.5 exact-epoch multi-object workspace */
+.multi-explorer header { align-items: center; }
+.multi-brand { font-size: 15px; font-weight: 700; letter-spacing: 1.6px; white-space: nowrap; }
+.multi-brand b { color: var(--cyan); }
+.multi-explorer header > small { letter-spacing: 1px; }
+.multi-explorer header > button { font-size: 11px; }
+.multi-nav,.multi-inspector,.multi-timeline { position: absolute; z-index: 6; }
+.multi-nav { top: var(--panel-top); left: var(--inset); width: min(247px, 42vw); padding: 14px; max-height: calc(100dvh - var(--panel-top) - 190px); overflow: auto; }
+.multi-inspector { top: var(--panel-top); right: var(--inset); width: min(277px, 36vw); max-height: calc(100dvh - var(--panel-top) - 190px); overflow: auto; padding: 14px; }
+.multi-nav h3,.multi-inspector h3 { margin: 0 0 12px; font-size: 15px; }
+.multi-nav h3 small { font-size: 11px; font-weight: 400; }
+.multi-nav input { width: 100%; padding: 9px; color: var(--ink); background: #070e20; border: 1px solid var(--edge); border-radius: 6px; }
+.multi-list { display: grid; gap: 5px; max-height: 34dvh; overflow-y: auto; margin: 9px 0; }
+.multi-list button { width: 100%; justify-content: flex-start; font-size: 12px; border: 1px solid transparent; }
+.multi-list button small { margin-left: auto; font-size: 9px; }
+.multi-list button[aria-pressed="true"] { border-color: var(--violet); background: #a88cf327; }
+.multi-dot { border-radius: 100%; background: var(--violet); width: 7px; height: 7px; box-shadow: 0 0 7px var(--violet); }
+.multi-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin: 10px 0; }
+.multi-actions button { min-width: 0; font-size: 11px; border: 1px solid var(--edge); }
+.multi-actions button:last-child { grid-column: span 2; }
+.multi-actions button[aria-pressed="true"] { border-color: var(--violet); background: #a88cf327; }
+.multi-nav > small { line-height: 1.5; display: block; }
+.multi-inspector h4 { border-top: 1px solid var(--edge); padding-top: 12px; margin-top: 15px; }
+.multi-inspector p { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; margin: 10px 0; font: 11px var(--mono); }
+.multi-inspector p strong { text-align: right; overflow-wrap: anywhere; }
+.multi-inspector p span { color: var(--muted); }
+.multi-inspector p code { color: var(--cyan); }
+.multi-inspector > button { width: 100%; color: var(--cyan); border: 1px solid var(--edge); font-size: 11px; }
+.multi-timeline { bottom: var(--inset); left: 50%; transform: translateX(-50%); width: min(580px, calc(100vw - 2 * var(--inset))); padding: 12px 15px; }
+.multi-time-heading { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; font: 11px var(--mono); }
+.multi-time-heading strong { color: var(--cyan); }
+.multi-time-heading span { color: var(--muted); }
+.multi-scrub { display: flex; align-items: center; gap: 12px; }
+.multi-scrub input { width: 100%; accent-color: var(--cyan); }
+.multi-scrub button { color: var(--cyan); }
+.multi-timeline > small { line-height: 1.5; }
+.multi-warnings { margin-top: 6px; font-size: 10px; color: var(--muted); }
+.multi-warnings p { margin: 4px 0; overflow-wrap: anywhere; }
+@media (max-width: 780px) {
+  .multi-explorer header > small { display: none; }
+  .multi-explorer header > button { font-size: 10px; padding: 4px 6px; }
+  .multi-nav { width: min(220px, calc(50vw - 15px)); padding: 10px; }
+  .multi-inspector { width: min(210px, calc(50vw - 15px)); padding: 10px; }
+  .multi-list button small { display: none; }
+  .multi-time-heading { font-size: 10px; }
+}
+@media (max-width: 500px) {
+  .multi-nav { top: var(--panel-top); left: var(--inset); width: min(220px, 58vw); max-height: 42dvh; }
+  .multi-inspector { top: auto; right: var(--inset); bottom: 153px; max-height: 24dvh; width: min(215px, 58vw); }
+  .multi-inspector h4 { margin: 6px 0; padding-top: 6px; }
+  .multi-inspector p { margin: 5px 0; }
+  .multi-timeline { width: calc(100vw - 2 * var(--inset)); }
+}
