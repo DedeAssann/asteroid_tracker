@@ -106,7 +106,7 @@
   font-size: clamp(28px, 3.35vw, 53px);
   font-weight: 230; letter-spacing: -.045em; line-height: 1.08;
 }
-.atlas-hero h1 em { font-style: normal; color: #b9dfff; font-weight: 240; }
+.atlas-hero h1 em { font: inherit; font-style: normal; color: #b9dfff; font-weight: 240; }
 .atlas-hero > p:not(.atlas-eyebrow) {
   font-size: 13px; line-height: 1.6; font-weight: 350; color: #9bb0c9;
   margin: 0; max-width: 490px;
