@@ -401,3 +401,31 @@ sampled chords, not numerical orbital propagation. For scientific measurements
 use the unrounded decimal strings and the per-object inspector. If two objects
 project to the same point even in Near-Earth detail, the catalogue list remains
 the unambiguous selection mechanism.
+
+### v0.5 orbital atlas visual refresh
+
+The multi-object interface uses an original, sharp-lined orbital-atlas visual
+identity: thin typography, dark translucent controls, a compact object rail,
+a readout-focused telemetry inspector, and a shared timeline. It does not
+reuse third-party branding, artwork, proprietary UI assets, or font files.
+
+**Encounter detail** starts at a near-Earth camera framing because the available
+verified datasets describe short NEO encounter windows. **Orbital context**
+shows the Sun and the real sampled positions in a heliocentric display, but
+does *not* falsely complete those two-day paths into full orbits. Full orbital
+curves and the main asteroid belt require distinct scientifically documented
+datasets and are not represented by these trajectories.
+
+A dashed **1 AU** circle in heliocentric context and **1, 3 and 5 LD** circles
+in encounter detail are explicitly reference-distance guides; they do not
+represent measured planetary orbits, asteroid solutions, impact regions, or
+uncertainty bounds. The user can disable them independently of the actual
+Horizons sampled trajectory segments. Earth, Sun and asteroid markers are
+visually enlarged and labelled as such; they never change the underlying
+position vectors. Hover tooltips are pixel-sized HTML, not 3D-world text.
+
+Camera focus and return use animated position/target transitions while
+preserving the user's prior overview view. Text-based asteroid selection,
+keyboard-operated controls and touch selection remain available. Timeline
+dates are displayed as **TDB** from the original Horizons sample calendar
+strings; they are not silently converted to UTC.
