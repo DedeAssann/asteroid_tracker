@@ -1,15 +1,18 @@
-/** Verified multi-object visualization. No scene coordinate is fabricated or displaced.
- * Markers use screen-size symbols; camera framing adapts to the NEO encounter scale.
+/** Verified scientific orbital display with explicitly schematic visual aids.
+ * Every asteroid marker is located only at its source Horizons sample position.
+ * Reference rings are distance guides, not implied physical orbital solutions.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html, Line, OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
 import { position, type ViewOrigin } from "./data.ts";
+import { AU_KM, LD_KM } from "./lunar.ts";
 import type { EpochGroup, EpochObject } from "./epochResolver.ts";
 import { encounterFrame, type FrameMode } from "./overviewFraming.ts";
 
 type View = { position: THREE.Vector3; target: THREE.Vector3 };
+type Flight = { from: View; to: View; elapsed: number; duration: number };
 export type CameraAction = { target?: string; serial: number };
 export type OverviewSceneProps = {
   epoch: EpochGroup;
@@ -19,12 +22,14 @@ export type OverviewSceneProps = {
   focus: CameraAction;
   restore: number;
   mode: FrameMode;
+  showGuides: boolean;
+  showTrails: boolean;
 };
 
 function colorFor(id: string) {
   let hash = 0;
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return new THREE.Color().setHSL(0.48 + (hash % 220) / 1000, 0.75, 0.72);
+  return new THREE.Color().setHSL(0.47 + (hash % 260) / 1000, 0.75, 0.72);
 }
 
 function bodyPosition(item: EpochObject, mode: FrameMode) {
@@ -41,28 +46,53 @@ function CameraControl({ epoch, focus, restore, mode }: {
   const { camera, gl, invalidate } = useThree();
   const control = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const original = useRef<View | null>(null);
+  const flight = useRef<Flight | null>(null);
+  const firstMode = useRef(true);
   const firstRestore = useRef(true);
-  const initialMode = useRef(true);
+  const currentView = (): View => ({
+    position: camera.position.clone(),
+    target: control.current!.target.clone(),
+  });
+  const fly = (to: View, duration = 0.85) => {
+    const controls = control.current;
+    if (!controls) return;
+    if (firstMode.current) {
+      camera.position.copy(to.position);
+      controls.target.copy(to.target);
+      controls.update();
+      invalidate();
+      return;
+    }
+    flight.current = { from: currentView(), to, elapsed: 0, duration };
+    invalidate();
+  };
 
-  // The initial Overview fits the actual nearby asteroids and Earth rather
-  // than the entire Earth-Sun separation. No object position is changed.
   useLayoutEffect(() => {
     const controls = control.current;
     if (!controls) return;
-    if (!initialMode.current) original.current = null;
-    initialMode.current = false;
+    original.current = null;
+    const earth = mode === "near-earth"
+      ? [0, 0, 0] as [number, number, number]
+      : position(epoch.objects[0].sample, "earth");
     const frame = encounterFrame(epoch.objects.map(o => bodyPosition(o, mode)),
-      mode === "near-earth" ? [0, 0, 0] : position(epoch.objects[0].sample, "earth"),
-      mode === "heliocentric" ? [0, 0, 0] : undefined);
+      earth, mode === "heliocentric" ? [0, 0, 0] : undefined);
     const direction = camera.position.clone().sub(controls.target).normalize();
-    if (direction.lengthSq() < 0.1) direction.set(0, 0.4, 1).normalize();
+    if (direction.lengthSq() < 0.1) direction.set(0, 0.55, 1).normalize();
     const aspect = Math.max(gl.domElement.clientWidth / Math.max(gl.domElement.clientHeight, 1), 0.2);
     const vfov = (camera as THREE.PerspectiveCamera).fov * Math.PI / 180;
     const halfAngle = Math.min(vfov / 2, Math.atan(Math.tan(vfov / 2) * aspect));
-    const distance = Math.max(frame.radius / Math.sin(halfAngle) * 1.55, 0.000025);
-    controls.target.set(...frame.center);
-    camera.position.copy(controls.target).addScaledVector(direction, distance);
-    controls.update();
+    const distance = Math.max(frame.radius / Math.sin(halfAngle) * 1.48, 0.000035);
+    const target = new THREE.Vector3(...frame.center);
+    const destination = target.clone().addScaledVector(direction, distance);
+    const initial = firstMode.current;
+    firstMode.current = false;
+    if (initial) {
+      camera.position.copy(destination);
+      controls.target.copy(target);
+      controls.update();
+    } else {
+      fly({ position: destination, target });
+    }
     invalidate();
   }, [mode]);
 
@@ -71,139 +101,192 @@ function CameraControl({ epoch, focus, restore, mode }: {
     if (!controls || !focus.serial || !focus.target) return;
     const match = epoch.objects.find(o => o.orbit.entry.spkid === focus.target);
     if (!match) return;
-    if (!original.current) original.current = {
-      position: camera.position.clone(), target: controls.target.clone(),
-    };
-    const location = new THREE.Vector3(...bodyPosition(match, mode));
+    if (!original.current) original.current = currentView();
+    const target = new THREE.Vector3(...bodyPosition(match, mode));
     const direction = camera.position.clone().sub(controls.target).normalize();
-    if (direction.lengthSq() < 0.1) direction.set(0, 0.4, 1).normalize();
+    if (direction.lengthSq() < 0.1) direction.set(0, 0.55, 1).normalize();
     const frame = encounterFrame(epoch.objects.map(o => bodyPosition(o, mode)),
       mode === "near-earth" ? [0, 0, 0] : position(epoch.objects[0].sample, "earth"));
-    const distance = Math.min(camera.position.distanceTo(controls.target) * 0.6,
-      Math.max(frame.radius * 0.35, 0.000035));
-    controls.target.copy(location);
-    camera.position.copy(location).addScaledVector(direction, distance);
-    controls.update();
-    invalidate();
+    const distance = Math.min(camera.position.distanceTo(controls.target) * 0.55,
+      Math.max(frame.radius * 0.42, 0.000045));
+    fly({ position: target.clone().addScaledVector(direction, distance), target });
   }, [focus.serial]);
 
   useLayoutEffect(() => {
     if (firstRestore.current) { firstRestore.current = false; return; }
-    const controls = control.current;
-    if (!controls || !original.current) return;
-    camera.position.copy(original.current.position);
-    controls.target.copy(original.current.target);
+    if (!original.current) return;
+    fly(original.current);
     original.current = null;
-    controls.update();
-    invalidate();
   }, [restore]);
 
-  return <OrbitControls ref={control} makeDefault enableDamping dampingFactor={0.12}
+  useFrame((_state, dt) => {
+    const controls = control.current;
+    const animation = flight.current;
+    if (!controls || !animation) return;
+    animation.elapsed = Math.min(animation.elapsed + dt, animation.duration);
+    const t = animation.elapsed / animation.duration;
+    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    camera.position.copy(animation.from.position).lerp(animation.to.position, eased);
+    controls.target.copy(animation.from.target).lerp(animation.to.target, eased);
+    controls.update();
+    invalidate();
+    if (t >= 1) flight.current = null;
+  });
+  return <OrbitControls ref={control} makeDefault enableDamping dampingFactor={0.10}
+    onStart={() => { flight.current = null; }}
     minDistance={0.0000005} maxDistance={80} />;
 }
 
-function Asteroid({ item, selected, onSelect, mode }: {
+function screenRadius(world: THREE.Vector3, camera: THREE.Camera, height: number, pixels: number) {
+  const depth = Math.max(1e-8, -world.clone().applyMatrix4(camera.matrixWorldInverse).z);
+  const perspective = camera as THREE.PerspectiveCamera;
+  const perPixel = 2 * depth * Math.tan(THREE.MathUtils.degToRad(perspective.fov) / 2) /
+    Math.max(height, 1);
+  return perPixel * pixels;
+}
+
+function DotBody({ at, body }: { at: [number, number, number]; body: "earth" | "sun" }) {
+  const mesh = useRef<THREE.Mesh>(null);
+  const halo = useRef<THREE.Mesh>(null);
+  const { camera, size } = useThree();
+  useFrame(() => {
+    const node = mesh.current;
+    if (!node) return;
+    const radius = screenRadius(node.getWorldPosition(new THREE.Vector3()), camera, size.height,
+      body === "earth" ? 9 : 12);
+    node.scale.setScalar(radius);
+    halo.current?.scale.setScalar(radius * 1.65);
+  });
+  const isEarth = body === "earth";
+  return <group position={at}>
+    <mesh ref={halo} raycast={() => null}>
+      <sphereGeometry args={[1, 24, 16]} />
+      <meshBasicMaterial color={isEarth ? "#5ecfff" : "#ffd58e"} transparent
+        opacity={0.10} depthWrite={false} blending={THREE.AdditiveBlending} />
+    </mesh>
+    <mesh ref={mesh} raycast={() => null}>
+      <sphereGeometry args={[1, 32, 24]} />
+      {isEarth
+        ? <meshStandardMaterial color="#2789c5" emissive="#0b528d"
+            emissiveIntensity={0.65} metalness={0.15} roughness={0.65}/>
+        : <meshBasicMaterial color="#ffe0a6" />}
+    </mesh>
+    <Html center className="atlas-body-name" style={{ pointerEvents: "none" }}>
+      {isEarth ? "EARTH" : "SUN"}
+    </Html>
+  </group>;
+}
+
+function ReferenceRing({ radius, label, opacity = 0.19 }: {
+  radius: number; label: string; opacity?: number;
+}) {
+  const points = useMemo(() => Array.from({ length: 193 }, (_, i) => {
+    const angle = 2 * Math.PI * i / 192;
+    return [radius * Math.cos(angle), 0, radius * Math.sin(angle)] as [number, number, number];
+  }), [radius]);
+  return <group>
+    <Line points={points} color="#83aacd" transparent opacity={opacity}
+      depthWrite={false} lineWidth={1} dashed dashSize={radius / 13} gapSize={radius / 19}
+      raycast={() => null}/>
+    <group position={[radius, 0, 0]}>
+      <Html center className="atlas-ring-caption" style={{ pointerEvents: "none" }}>{label}</Html>
+    </group>
+  </group>;
+}
+
+function Asteroid({ item, selected, onSelect, onHover, mode }: {
   item: EpochObject; selected?: string; onSelect: (spkid: string) => void;
-  mode: FrameMode;
+  onHover: (spkid?: string) => void; mode: FrameMode;
 }) {
   const [hover, setHover] = useState(false);
   const mesh = useRef<THREE.Mesh>(null);
   const ring = useRef<THREE.Mesh>(null);
-  const { camera, size } = useThree();
+  const { camera, size, gl } = useThree();
   const id = item.orbit.entry.spkid;
   const active = selected === id;
   const color = useMemo(() => colorFor(id), [id]);
   const point = bodyPosition(item, mode);
-  useEffect(() => () => { document.body.style.cursor = ""; }, []);
-  // Symbols stay ~7 px across even when zooming between AU and LD scales.
-  // Hover enlarges only their visual size, not their measured coordinates.
+  useEffect(() => () => { gl.domElement.style.cursor = ""; onHover(undefined); }, [gl]);
   useFrame(() => {
     const node = mesh.current;
     if (!node) return;
-    const depth = Math.max(1e-8, -node.getWorldPosition(new THREE.Vector3())
-      .applyMatrix4(camera.matrixWorldInverse).z);
-    const perspective = camera as THREE.PerspectiveCamera;
-    const worldPerPixel = 2 * depth * Math.tan(THREE.MathUtils.degToRad(perspective.fov) / 2) /
-      Math.max(size.height, 1);
-    const radius = worldPerPixel * (hover ? 10 : active ? 7 : 5);
+    const radius = screenRadius(node.getWorldPosition(new THREE.Vector3()), camera, size.height,
+      hover ? 12 : active ? 8 : 6);
     node.scale.setScalar(radius);
-    ring.current?.scale.setScalar(radius * 1.6);
+    ring.current?.scale.setScalar(radius * 1.65);
   });
   return (
     <group position={point}>
       <mesh ref={mesh}
-        onPointerOver={(event) => {
-          event.stopPropagation(); setHover(true); document.body.style.cursor = "pointer";
+        onPointerOver={event => {
+          event.stopPropagation(); setHover(true); onHover(id);
+          gl.domElement.style.cursor = "pointer";
         }}
-        onPointerOut={(event) => {
-          event.stopPropagation(); setHover(false); document.body.style.cursor = "";
+        onPointerOut={event => {
+          event.stopPropagation(); setHover(false); onHover(undefined);
+          gl.domElement.style.cursor = "";
         }}
-        onClick={(event) => { event.stopPropagation(); onSelect(id); }}>
+        onClick={event => { event.stopPropagation(); onSelect(id); }}>
         <icosahedronGeometry args={[1, 1]} />
         <meshStandardMaterial color={color} emissive={color}
-          emissiveIntensity={hover ? 1.1 : 0.45} flatShading />
+          emissiveIntensity={hover ? 1.15 : 0.48} flatShading />
       </mesh>
       {active && <mesh ref={ring} raycast={() => null}>
         <sphereGeometry args={[1, 16, 12]} />
-        <meshBasicMaterial color={color} transparent opacity={0.17} depthWrite={false} />
+        <meshBasicMaterial color={color} transparent opacity={0.19} depthWrite={false} />
       </mesh>}
-      {hover && <Html center
-        // Without distanceFactor this is a fixed-size CSS label; never
-        // magnified by Earth/Sun distances or scene camera zoom.
-        style={{ pointerEvents: "none", whiteSpace: "nowrap",
-          background: "#0b1730ed", border: "1px solid #87bfff88",
-          color: "#e5f4ff", padding: "5px 8px",
-          borderRadius: 6, fontSize: 12, fontFamily: "Consolas, monospace" }}>
-        {item.orbit.entry.designation} · SPK {id}
+      {hover && <Html center className="atlas-object-tooltip"
+        style={{ pointerEvents: "none" }}>
+        <span className="atlas-tooltip-eyebrow">JPL VERIFIED / SPK {id}</span>
+        <strong>{item.orbit.entry.designation}</strong>
+        <small>{(Number(item.sample.distance_km) / LD_KM).toFixed(2)} LD from Earth</small>
       </Html>}
     </group>
   );
 }
 
 function World(props: OverviewSceneProps) {
-  const { epoch, selected, isolated, onSelect, mode } = props;
+  const { epoch, selected, isolated, onSelect, mode, showGuides, showTrails } = props;
+  const [hovered, setHovered] = useState<string>();
   const objects = epoch.objects;
   const origin: ViewOrigin = mode === "near-earth" ? "earth" : "sun";
   const earth = position(objects[0].sample, "earth", origin);
-  return (
-    <>
-      <CameraControl epoch={epoch} focus={props.focus}
-        restore={props.restore} mode={mode} />
-      <color attach="background" args={["#050a18"]} />
-      <Stars radius={150} depth={50} count={1500} factor={3} saturation={0} fade />
-      <ambientLight intensity={0.7}/>
-      <pointLight position={position(objects[0].sample, "sun", origin)} intensity={3} />
-      {mode === "heliocentric" && <mesh position={[0, 0, 0]} scale={0.008} raycast={() => null}>
-        <sphereGeometry args={[1, 32, 24]}/>
-        <meshBasicMaterial color="#ffcc77"/>
-      </mesh>}
-      <mesh position={earth} scale={0.00006} raycast={() => null}>
-        <sphereGeometry args={[1, 24, 16]}/>
-        <meshStandardMaterial color="#36bdeb" emissive="#113955" />
-      </mesh>
-      {objects.map(item => {
-        const id = item.orbit.entry.spkid;
-        if (isolated && id !== selected) return null;
-        const points = item.orbit.data.samples.map(s => position(s, "asteroid", origin));
-        return <group key={id}>
-          {points.length > 1 && <Line points={points} color={colorFor(id)}
-            lineWidth={selected === id ? 2 : 1}
-            transparent opacity={selected === id ? 0.88 : 0.33}
-            depthWrite={false} />}
-          <Asteroid item={item} selected={selected}
-            mode={mode} onSelect={onSelect} />
-        </group>;
-      })}
-    </>
-  );
+  return <>
+    <CameraControl epoch={epoch} focus={props.focus}
+      restore={props.restore} mode={mode} />
+    <color attach="background" args={["#050813"]} />
+    <Stars radius={160} depth={70} count={2600} factor={2.2} saturation={0.4} fade speed={0.15}/>
+    <ambientLight intensity={0.95}/>
+    <pointLight position={position(objects[0].sample, "sun", origin)} intensity={3.5} />
+    {mode === "heliocentric" && <DotBody at={[0, 0, 0]} body="sun"/>}
+    <DotBody at={earth} body="earth"/>
+    {showGuides && (mode === "near-earth"
+      ? <group position={earth}>
+          <ReferenceRing radius={LD_KM / AU_KM} label="1 LD" opacity={0.29}/>
+          <ReferenceRing radius={3 * LD_KM / AU_KM} label="3 LD" opacity={0.22}/>
+          <ReferenceRing radius={5 * LD_KM / AU_KM} label="5 LD" opacity={0.16}/>
+        </group>
+      : <ReferenceRing radius={1} label="1 AU REFERENCE" opacity={0.20}/>)}
+    {objects.map(item => {
+      const id = item.orbit.entry.spkid;
+      if (isolated && id !== selected) return null;
+      const isBright = selected === id || hovered === id;
+      const points = item.orbit.data.samples.map(s => position(s, "asteroid", origin));
+      return <group key={id}>
+        {showTrails && points.length > 1 && <Line points={points} color={colorFor(id)}
+          lineWidth={isBright ? 2.2 : 1.15} transparent opacity={isBright ? 0.9 : 0.37}
+          depthWrite={false} raycast={() => null}/>}
+        <Asteroid item={item} selected={selected} mode={mode}
+          onHover={setHovered} onSelect={onSelect} />
+      </group>;
+    })}
+  </>;
 }
 
 export default function OverviewScene(props: OverviewSceneProps) {
-  return (
-    <Canvas camera={{ position: [0, 1.5, 3.8], fov: 47, near: 0.00000001, far: 300 }}
-      dpr={[1, 2]} gl={{ antialias: true, logarithmicDepthBuffer: true }}
-      fallback={<p role="status">3D rendering unavailable; the verified object list remains accessible.</p>}>
-      <World {...props}/>
-    </Canvas>
-  );
+  return <Canvas camera={{ position: [0, 1.5, 3.8], fov: 47, near: 0.00000001, far: 300 }}
+    dpr={[1, 2]} gl={{ antialias: true, logarithmicDepthBuffer: true }}
+    fallback={<p role="status">3D rendering unavailable; the verified object list remains accessible.</p>}>
+    <World {...props}/>
+  </Canvas>;
 }
