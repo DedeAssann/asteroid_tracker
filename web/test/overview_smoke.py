@@ -35,6 +35,39 @@ def run(browser, touch):
     page.get_by_role("button", name="Explore Earth encounters").click()
     nav = page.get_by_role("region", name="Asteroid selection")
     expect(nav).to_be_visible(timeout=10000)
+    if touch:
+        # Chrome DevTools touch injection drives the real browser input pipeline,
+        # not JS-dispatched fake mouse events.
+        canvas = page.locator(".universe canvas")
+        expect(canvas).to_be_visible()
+        page.wait_for_timeout(350)
+        box = canvas.bounding_box()
+        assert box
+        x, y = box["x"] + box["width"] * .52, box["y"] + box["height"] * .58
+        cdp = page.context.new_cdp_session(page)
+        initial = canvas.get_attribute("data-camera-position")
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart",
+          "touchPoints": [{"x": x, "y": y, "id": 1}]})
+        for i in range(1, 8):
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove",
+              "touchPoints": [{"x": x + 12 * i, "y": y + 3 * i, "id": 1}]})
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        page.wait_for_timeout(400)
+        assert initial != canvas.get_attribute("data-camera-position"), "One-finger orbit inactive"
+        before_pan = canvas.get_attribute("data-camera-target")
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [
+          {"x": x - 25, "y": y, "id": 2}, {"x": x + 25, "y": y, "id": 3}]})
+        for i in range(1, 8):
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [
+              {"x": x - 25 + i * 7, "y": y + i * 8, "id": 2},
+              {"x": x + 25 + i * 7, "y": y + i * 8, "id": 3}]})
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        page.wait_for_timeout(400)
+        assert before_pan != canvas.get_attribute("data-camera-target"), "Two-finger pan inactive"
+        cdp.detach()
+        capture(page, "mobile-touch-navigation", touch)
+        page.get_by_role("button", name="Reset camera view").click()
+        page.wait_for_timeout(1000)
     # Actual browser gestures, with real OrbitControls camera-state changes.
     if not touch:
         canvas = page.locator(".universe canvas")
