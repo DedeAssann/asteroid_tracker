@@ -402,7 +402,9 @@ function World({
             gl.domElement.dataset.cameraTarget = target.toArray().join(",");
           }
         }}
-        minDistance={0.00001}
+        minDistance={focus.body === "sun" ? BODY_RADIUS_KM.sun / AU_KM * 1.2
+          : focus.body === "earth" ? BODY_RADIUS_KM.earth / AU_KM * 1.2
+          : focus.body === "moon" ? BODY_RADIUS_KM.moon / AU_KM * 1.2 : 0.00001}
         maxDistance={radius * 15}
       />
       <Starfield />
