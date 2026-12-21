@@ -271,7 +271,7 @@ function World(props: OverviewSceneProps) {
     <color attach="background" args={["#010207"]} />
     <Starfield />
     <ambientLight intensity={0.055} />
-    <InspectionFill mode={lightingMode} target={focusedBody === "399"
+    <InspectionFill mode={lightingMode} sizeMode={sizeMode} target={focusedBody === "399"
       ? { body: "earth", point: earth }
       : focusedBody === "301" && moon
         ? { body: "moon", point: moonPosition(moon.sample, origin) } : undefined} />
