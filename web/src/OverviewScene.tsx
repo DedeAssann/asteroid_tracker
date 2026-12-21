@@ -66,6 +66,7 @@ function CameraControl({ epoch, focus, restore, mode, stage, moon }: {
   const { camera, gl, invalidate } = useThree();
   const control = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const original = useRef<View | null>(null);
+  const baseline = useRef<View | null>(null);
   const flight = useRef<Flight | null>(null);
   const firstMode = useRef(true);
   const firstRestore = useRef(true);
@@ -105,6 +106,7 @@ function CameraControl({ epoch, focus, restore, mode, stage, moon }: {
     const distance = Math.max(frame.radius / Math.sin(halfAngle) * 1.48, 0.000035);
     const target = new THREE.Vector3(...frame.center);
     const destination = target.clone().addScaledVector(direction, distance);
+    baseline.current = { position: destination.clone(), target: target.clone() };
     const initial = firstMode.current;
     firstMode.current = false;
     if (initial) {
@@ -143,8 +145,9 @@ function CameraControl({ epoch, focus, restore, mode, stage, moon }: {
 
   useLayoutEffect(() => {
     if (firstRestore.current) { firstRestore.current = false; return; }
-    if (!original.current) return;
-    fly(original.current);
+    const destination = original.current ?? baseline.current;
+    if (!destination) return;
+    fly({ position: destination.position.clone(), target: destination.target.clone() });
     original.current = null;
   }, [restore]);
 
