@@ -165,6 +165,8 @@ def run(browser, touch):
     phase[0] = "switching to single-object inspector"
     page.get_by_role("button", name="Single-object inspector").click()
     expect(page.get_by_role("button", name="Multi-object overview")).to_be_visible(timeout=10000)
+    page.wait_for_timeout(450)
+    capture(page, "single-object-inspector", touch)
     phase[0] = "switching back to overview"
     page.get_by_role("button", name="Multi-object overview").click()
     expect(page.get_by_role("region", name="Explorer introduction")).to_be_visible(timeout=10000)
