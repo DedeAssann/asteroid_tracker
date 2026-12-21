@@ -9,6 +9,8 @@ import { CelestialBody } from "./CelestialBody.tsx";
 import { BODY_GEOMETRIC_RADIUS_AU } from "./celestialScale.ts";
 import type { SizeMode } from "./bodySizing.ts";
 import { Starfield } from "./Starfield.tsx";
+import { InspectionFill, type LightingMode } from "./InspectionLighting.tsx";
+import { bindCanvasNavigation, MOUSE_GESTURES, TOUCH_GESTURES, activateBody } from "./cameraNavigation.ts";
 import * as THREE from "three";
 import { position, type ViewOrigin } from "./data.ts";
 import { AU_KM, LD_KM, moonPosition } from "./lunar.ts";
@@ -26,6 +28,7 @@ export type OverviewSceneProps = {
   isolated: boolean;
   onSelect: (spkid: string) => void;
   onSelectMoon: () => void;
+  onFocusBody: (id: string) => void;
   focus: CameraAction;
   restore: number;
   mode: FrameMode;
@@ -36,6 +39,8 @@ export type OverviewSceneProps = {
   showMoonPath: boolean;
   stage: "home" | "detail";
   sizeMode: SizeMode;
+  lightingMode: LightingMode;
+  focusedBody?: string;
   onHover: (hover?: HoverInfo) => void;
 };
 
@@ -64,6 +69,7 @@ function CameraControl({ epoch, focus, restore, mode, stage, moon }: {
   const flight = useRef<Flight | null>(null);
   const firstMode = useRef(true);
   const firstRestore = useRef(true);
+  useEffect(() => bindCanvasNavigation(gl.domElement), [gl]);
   const currentView = (): View => ({
     position: camera.position.clone(),
     target: control.current!.target.clone(),
@@ -115,16 +121,21 @@ function CameraControl({ epoch, focus, restore, mode, stage, moon }: {
     const controls = control.current;
     if (!controls || !focus.serial || !focus.target) return;
     const match = epoch.objects.find(o => o.orbit.entry.spkid === focus.target);
-    if (!match && !(focus.target === "301" && moon)) return;
+    const body = focus.target === "399" || focus.target === "10";
+    if (!match && !(focus.target === "301" && moon) && !body) return;
     if (!original.current) original.current = currentView();
+    const origin = mode === "near-earth" ? "earth" : "sun";
     const target = match ? new THREE.Vector3(...bodyPosition(match, mode))
-      : new THREE.Vector3(...moonPosition(moon!.sample, mode === "near-earth" ? "earth" : "sun"));
+      : focus.target === "301" && moon ? new THREE.Vector3(...moonPosition(moon.sample, origin))
+      : focus.target === "399" ? new THREE.Vector3(...position(epoch.objects[0].sample, "earth", origin))
+      : new THREE.Vector3(...position(epoch.objects[0].sample, "sun", origin));
     const direction = camera.position.clone().sub(controls.target).normalize();
     if (direction.lengthSq() < 0.1) direction.set(0, 0.55, 1).normalize();
     const frame = encounterFrame(epoch.objects.map(o => bodyPosition(o, mode)),
       mode === "near-earth" ? [0, 0, 0] : position(epoch.objects[0].sample, "earth"));
-    const distance = focus.target === "301"
-      ? BODY_GEOMETRIC_RADIUS_AU.moon * 14
+    const distance = focus.target === "301" ? BODY_GEOMETRIC_RADIUS_AU.moon * 14
+      : focus.target === "399" ? BODY_GEOMETRIC_RADIUS_AU.earth * 14
+      : focus.target === "10" ? BODY_GEOMETRIC_RADIUS_AU.sun * 4
       : Math.min(camera.position.distanceTo(controls.target) * 0.55,
         Math.max(frame.radius * 0.42, 0.000045));
     fly({ position: target.clone().addScaledVector(direction, distance), target });
@@ -151,6 +162,8 @@ function CameraControl({ epoch, focus, restore, mode, stage, moon }: {
     if (t >= 1) flight.current = null;
   });
   return <OrbitControls ref={control} makeDefault enableDamping dampingFactor={0.10}
+    mouseButtons={MOUSE_GESTURES} touches={TOUCH_GESTURES}
+    enablePan enableRotate enableZoom
     onStart={() => { flight.current = null; }}
     minDistance={0.0000005} maxDistance={80} />;
 }
@@ -177,8 +190,9 @@ function ReferenceRing({ radius, opacity = 0.19 }: {
   </group>;
 }
 
-function Asteroid({ item, selected, onSelect, onHover, mode }: {
+function Asteroid({ item, selected, onSelect, onFocusBody, onHover, mode }: {
   item: EpochObject; selected?: string; onSelect: (spkid: string) => void;
+  onFocusBody: (spkid: string) => void;
   onHover: (hover?: HoverInfo) => void; mode: FrameMode;
 }) {
   const [hover, setHover] = useState(false);
@@ -210,7 +224,12 @@ function Asteroid({ item, selected, onSelect, onHover, mode }: {
           event.stopPropagation(); setHover(false); onHover(undefined);
           gl.domElement.style.cursor = "";
         }}
-        onClick={event => { event.stopPropagation(); onSelect(id); }}>
+        onClick={event => {
+          event.stopPropagation();
+          const action = activateBody(gl.domElement, id, event.nativeEvent);
+          if (action === "focus") onFocusBody(id);
+          else if (action === "select") onSelect(id);
+        }}>
         <icosahedronGeometry args={[1, 1]} />
         <meshStandardMaterial color={color} emissive={color}
           emissiveIntensity={hover ? 1.15 : 0.48} flatShading />
@@ -225,7 +244,7 @@ function Asteroid({ item, selected, onSelect, onHover, mode }: {
 
 function World(props: OverviewSceneProps) {
   const { epoch, selected, isolated, onSelect, mode, showGuides, showTrails,
-    onHover, moon, showMoon, showMoonPath, sizeMode, stage } = props;
+    onHover, moon, showMoon, showMoonPath, sizeMode, stage, focusedBody, lightingMode } = props;
   const [hovered, setHovered] = useState<string>();
   const objects = epoch.objects;
   const origin: ViewOrigin = mode === "near-earth" ? "earth" : "sun";
@@ -239,12 +258,17 @@ function World(props: OverviewSceneProps) {
     <color attach="background" args={["#010207"]} />
     <Starfield />
     <ambientLight intensity={0.055} />
+    <InspectionFill mode={lightingMode} target={focusedBody === "399"
+      ? { body: "earth", point: earth }
+      : focusedBody === "301" && moon
+        ? { body: "moon", point: moonPosition(moon.sample, origin) } : undefined} />
     <primitive object={solarTarget} position={earth} />
     <directionalLight position={position(objects[0].sample, "sun", origin)}
       target={solarTarget} intensity={2.3} />
     {mode === "heliocentric" && <CelestialBody body="sun" position={[0, 0, 0]}
-      mode={sizeMode} onHover={onHover} />}
-    <CelestialBody body="earth" position={earth} mode={sizeMode} onHover={onHover} />
+      mode={sizeMode} onHover={onHover} onSelect={() => props.onFocusBody("10")} />}
+    <CelestialBody body="earth" position={earth} mode={sizeMode} onHover={onHover}
+      onSelect={() => props.onFocusBody("399")} />
     {showMoon && moon && <CelestialBody body="moon"
       position={moonPosition(moon.sample, origin)} mode={sizeMode} onHover={onHover}
       onSelect={props.onSelectMoon} />}
@@ -269,7 +293,8 @@ function World(props: OverviewSceneProps) {
           lineWidth={isBright ? 2.2 : 1.15} transparent opacity={isBright ? 0.9 : 0.37}
           depthWrite={false} raycast={() => null}/>}
         <Asteroid item={item} selected={selected} mode={mode}
-          onHover={hover => { setHovered(hover?.id); onHover(hover); }} onSelect={onSelect} />
+          onHover={hover => { setHovered(hover?.id); onHover(hover); }} onSelect={onSelect}
+          onFocusBody={props.onFocusBody} />
       </group>;
     })}
   </>;
