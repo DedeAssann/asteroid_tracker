@@ -395,6 +395,13 @@ function World({
         touches={TOUCH_GESTURES}
         enablePan enableRotate enableZoom
         dampingFactor={0.12}
+        onChange={() => {
+          const target = control.current?.target;
+          if (target) {
+            gl.domElement.dataset.cameraPosition = camera.position.toArray().join(",");
+            gl.domElement.dataset.cameraTarget = target.toArray().join(",");
+          }
+        }}
         minDistance={0.00001}
         maxDistance={radius * 15}
       />
