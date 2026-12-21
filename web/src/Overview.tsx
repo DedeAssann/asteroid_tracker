@@ -297,6 +297,7 @@ export function Overview({ entries, base, openSingle }: {
           <button disabled={!current && !planetarySelected} onClick={focusSelected}>Focus ↗</button>
           <button disabled={!epoch} className="atlas-return" onClick={returnOverview}>↶ &nbsp; Return to overview</button>
         </div>
+        <details className="atlas-rail-advanced"><summary>Display & scientific options</summary>
         <div className="atlas-rail-footer">
           <label className="atlas-size-control">Body scale
             <select aria-label="Celestial body size mode" value={sizeMode}
@@ -317,6 +318,7 @@ export function Overview({ entries, base, openSingle }: {
             shared with asteroids. Other epochs are hidden, not interpolated.</p>}
           {!moon && <p className="atlas-empty">No verified Moon position at this JD. No synthetic orbit displayed.</p>}
         </div>
+        </details>
       </>}
     </section>}
 
