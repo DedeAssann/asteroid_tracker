@@ -401,6 +401,22 @@ function Explorer({
             )}
           </details>
           <details>
+            <summary>Camera & lighting</summary>
+            <label className="scene-origin">Illumination
+              <select aria-label="Single-object lighting mode" value={lightingMode}
+                onChange={event => setLightingMode(event.target.value as LightingMode)}>
+                <option value="physical">Physical sunlight</option>
+                <option value="inspection">Inspection lighting · illustrative</option>
+              </select>
+            </label>
+            <button type="button" className="focus" onClick={() => setNavHelp(v => !v)}
+              aria-expanded={navHelp}>Camera navigation help</button>
+            {navHelp && <p className="scene-camera-help">
+              Left drag / one finger: rotate. Right drag / two fingers: pan.
+              Wheel / pinch: zoom. Double-click / double-tap: focus.
+            </p>}
+          </details>
+          <details>
             <summary>Scene display</summary>
             <label className="scene-origin">
               Viewing origin
