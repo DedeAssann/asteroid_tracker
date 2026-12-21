@@ -3,6 +3,8 @@ import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
 import { useSurfaceMaps, solarSurfaceTexture } from "./CelestialBody.tsx";
 import { Starfield } from "./Starfield.tsx";
+import { InspectionFill, type LightingMode } from "./InspectionLighting.tsx";
+import { bindCanvasNavigation, MOUSE_GESTURES, TOUCH_GESTURES, activateBody } from "./cameraNavigation.ts";
 import * as T from "three";
 import {
   position,
@@ -33,6 +35,8 @@ type Props = {
   origin: ViewOrigin;
   display: SceneDisplay;
   sizeMode: SizeMode;
+  lightingMode: LightingMode;
+  focusBody: (body: Body) => void;
 };
 const colors = {
   earth: "#49dfff",
@@ -184,6 +188,8 @@ function World({
   origin,
   display,
   sizeMode,
+  lightingMode,
+  focusBody,
 }: Props & {
   labels: React.RefObject<Partial<Record<Body, HTMLDivElement | null>>>;
 }) {
@@ -205,6 +211,9 @@ function World({
   >(undefined);
   const selection = useRef(select);
   selection.current = select;
+  const focused = useRef(focusBody);
+  focused.current = focusBody;
+  useEffect(() => bindCanvasNavigation(gl.domElement), [gl]);
   const radius = useMemo(
     () =>
       Math.max(
@@ -267,7 +276,9 @@ function World({
         body === start.body &&
         Math.hypot(p.x - start.x, p.y - start.y) < 6
       ) {
-        selection.current(body);
+        const action = activateBody(canvas, body, event);
+        if (action === "focus") focused.current(body);
+        else if (action === "select") selection.current(body);
       }
       press.current = undefined;
       move(event);
@@ -380,7 +391,10 @@ function World({
         ref={control}
         makeDefault
         enableDamping
-        dampingFactor={0.15}
+        mouseButtons={MOUSE_GESTURES}
+        touches={TOUCH_GESTURES}
+        enablePan enableRotate enableZoom
+        dampingFactor={0.12}
         minDistance={0.00001}
         maxDistance={radius * 15}
       />
@@ -389,6 +403,11 @@ function World({
       <primitive object={sunlightTarget} position={point("earth")} />
       <directionalLight position={point("sun")} target={sunlightTarget} intensity={2.3} />
       <ambientLight intensity={0.055} />
+      <InspectionFill mode={lightingMode} target={
+        focus.body === "earth" || (focus.body === "moon" && data.lunar)
+          ? { body: focus.body as "earth" | "moon", point: point(focus.body) .toArray() as [number, number, number] }
+          : undefined
+      } />
       {display.trajectories && (
         <>
           {origin === "sun" && (
