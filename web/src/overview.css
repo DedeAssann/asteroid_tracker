@@ -322,10 +322,10 @@
   .atlas-hero > p:not(.atlas-eyebrow) { font-size: 11px; }
   .atlas-hero-metrics { display: none; }
   .atlas-rail { top: 202px; left: 10px; width: min(230px, 63vw);
-    max-height: min(38dvh, 300px); padding: 11px; }
+    max-height: min(29dvh, 240px); padding: 11px; }
   .atlas-object-list { max-height: 16dvh; }
   .atlas-inspector { top: auto; right: 10px; bottom: 173px;
-    width: min(218px, 56vw); max-height: min(30dvh, 230px); padding: 11px; }
+    width: min(218px, 56vw); max-height: min(26dvh, 194px); padding: 11px; }
   .atlas-inspector-heading { padding-top: 7px; }
   .atlas-inspector-heading h2 { margin: 3px 0; font-size: 18px; }
   .atlas-readout-feature { padding: 8px 0; }
