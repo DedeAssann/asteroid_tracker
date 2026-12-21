@@ -508,3 +508,46 @@ screenshots in an Actions artifact for visual review. Automated tests verify
 data/asset loading, compilation, physical-size policy, scientific pipeline,
 and browser interaction but **do not substitute for visual review of actual
 planetary surfaces** in the real renderer and on users' hardware.
+
+### v0.5 camera navigation and inspection lighting (PR #14 draft)
+
+The multi-object and single-object canvases use explicit OrbitControls mappings
+(only over WebGL, never over the surrounding UI):
+
+| Input | Action |
+| --- | --- |
+| Left mouse drag / single-finger drag | Rotate/orbit around camera target |
+| Right mouse drag / two-finger translation | Pan target and camera |
+| Wheel / two-finger pinch | Dolly/zoom |
+| Double-click / double-tap same body | Focus (if verified and selectable) |
+| Reset view | Fit the original view, preserving the scientific scene |
+
+Camera state is not reset when a mouse button changes, a body is selected,
+an epoch is scrubbed, a panel is expanded or the visual body-size mode changes.
+An explicit mode switch may deliberately reframe the camera. The last overview
+camera is saved before focus and can be restored. The runtime exposes read-only
+`data-camera-position` and `data-camera-target` attributes on the WebGL canvas
+to support real browser-gesture tests (visual-only; not scientific inputs).
+
+**Physical sunlight** is the default in global scenes and remains unchanged
+from the actual Sun-relative direction. **Inspection lighting** is enabled
+*only when explicitly focusing on Earth or Moon*. It adds a narrow, camera-facing
+local fill spot light whose intensity fades smoothly. It visually reduces the
+terminator on the focused globe; it **does not** represent the true illumination
+or change any position, radius, orbit, TDB epoch or sampled value. The mode
+can be switched back to Physical sunlight while focused. Returning to a global
+view restores Physical sunlight automatically. The Sun's own emission is
+not affected. Selecting an object in a catalogue never enables inspection
+lighting by itself.
+
+Interaction controls remain keyboard-accessible and an optional compact
+gesture cheat sheet is available. The application preserves the existing
+orbital-source/texture/photometric caveats. Double-tap detection ignores
+cross-body presses, drags over 7 CSS pixels, multi-touch gestures and
+right-button presses.
+
+Browser smoke tests exercise real Chromium left-drag, right-drag and wheel
+gestures by comparing read-only camera state and capture test-asset
+screenshots. Mobile gesture behavior should also be checked on a physical
+touchscreen, because synthetic browser touch events do not perfectly model
+all trackpads or mobile input devices.
