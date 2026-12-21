@@ -15,7 +15,7 @@ export function InspectionFill({
   target?: { body: Extract<CelestialName, "earth" | "moon">; point: [number, number, number] };
   mode: LightingMode;
 }) {
-  const { camera } = useThree();
+  const { camera, invalidate } = useThree();
   const lamp = useRef<THREE.SpotLight>(null);
   const marker = useMemo(() => new THREE.Object3D(), []);
   useFrame((_, delta) => {
@@ -23,6 +23,7 @@ export function InspectionFill({
     if (!light) return;
     const goal = target && mode === "inspection" ? 1.65 : 0;
     light.intensity = THREE.MathUtils.damp(light.intensity, goal, 5, delta);
+    if (Math.abs(light.intensity - goal) > 0.008) invalidate();
     if (!target || light.intensity < 0.001) return;
     const center = new THREE.Vector3(...target.point);
     const ray = camera.position.clone().sub(center).normalize();
