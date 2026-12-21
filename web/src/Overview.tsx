@@ -106,7 +106,12 @@ export function Overview({ entries, base, openSingle }: {
     else if (current) focusBody(current.orbit.entry.spkid);
   };
   const enterDetail = (nextMode: FrameMode = "near-earth") => {
+    setFocusedBody(undefined); setLightingMode("physical");
     setStage("detail"); setFrameMode(nextMode);
+  };
+  const enterHome = () => {
+    setFocusedBody(undefined); setLightingMode("physical");
+    setStage("home");
   };
   const returnOverview = () => {
     setFocusedBody(undefined);
@@ -173,7 +178,7 @@ export function Overview({ entries, base, openSingle }: {
       </div>
       <nav className="atlas-navigation" aria-label="Viewing mode">
         <button className={stage === "home" ? "atlas-tab active" : "atlas-tab"}
-          aria-pressed={stage === "home"} onClick={() => setStage("home")}>Home</button>
+          aria-pressed={stage === "home"} onClick={enterHome}>Home</button>
         <button className={stage === "detail" && frameMode === "heliocentric" ? "atlas-tab active" : "atlas-tab"}
           aria-pressed={stage === "detail" && frameMode === "heliocentric"}
           onClick={() => enterDetail("heliocentric")}>Orbital context</button>
