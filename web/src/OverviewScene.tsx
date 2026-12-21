@@ -175,7 +175,10 @@ function CameraControl({ epoch, focus, restore, mode, stage, moon }: {
         gl.domElement.dataset.cameraTarget = target.toArray().join(",");
       }
     }}
-    minDistance={0.0000005} maxDistance={80} />;
+    minDistance={focus.target === "10" ? BODY_GEOMETRIC_RADIUS_AU.sun * 1.2
+      : focus.target === "399" ? BODY_GEOMETRIC_RADIUS_AU.earth * 1.2
+      : focus.target === "301" ? BODY_GEOMETRIC_RADIUS_AU.moon * 1.2
+      : 0.0000005} maxDistance={80} />;
 }
 
 function screenRadius(world: THREE.Vector3, camera: THREE.Camera, height: number, pixels: number) {
