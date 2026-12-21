@@ -35,6 +35,36 @@ def run(browser, touch):
     page.get_by_role("button", name="Explore Earth encounters").click()
     nav = page.get_by_role("region", name="Asteroid selection")
     expect(nav).to_be_visible(timeout=10000)
+    # Actual browser gestures, with real OrbitControls camera-state changes.
+    if not touch:
+        canvas = page.locator(".universe canvas")
+        expect(canvas).to_be_visible()
+        page.wait_for_timeout(400)
+        box = canvas.bounding_box()
+        assert box
+        x, y = box["x"] + box["width"] * .52, box["y"] + box["height"] * .66
+        page.mouse.move(x, y)
+        before_position = canvas.get_attribute("data-camera-position")
+        page.mouse.down(button="left")
+        page.mouse.move(x + 95, y + 33, steps=12)
+        page.mouse.up(button="left")
+        page.wait_for_timeout(200)
+        after_orbit = canvas.get_attribute("data-camera-position")
+        assert before_position != after_orbit, "Left-drag did not orbit the camera"
+        before_pan = canvas.get_attribute("data-camera-target")
+        page.mouse.down(button="right")
+        page.mouse.move(x + 155, y + 68, steps=12)
+        page.mouse.up(button="right")
+        page.wait_for_timeout(200)
+        assert before_pan != canvas.get_attribute("data-camera-target"), "Right-drag did not pan"
+        before_zoom = canvas.get_attribute("data-camera-position")
+        page.mouse.wheel(0, -340)
+        page.wait_for_timeout(350)
+        assert before_zoom != canvas.get_attribute("data-camera-position"), "Wheel zoom did not dolly"
+        capture(page, "orbit-pan-zoom", touch)
+        page.get_by_role("button", name="Reset camera view").click()
+        page.wait_for_timeout(1000)
+
     expect(page.get_by_role("region", name="Explorer introduction")).to_have_count(0)
     expect(nav.get_by_role("button", name="Expand object list")).to_have_attribute("aria-expanded", "false")
     nav.get_by_role("button", name="Expand object list").click()
