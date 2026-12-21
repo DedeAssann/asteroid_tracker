@@ -165,6 +165,13 @@ function CameraControl({ epoch, focus, restore, mode, stage, moon }: {
     mouseButtons={MOUSE_GESTURES} touches={TOUCH_GESTURES}
     enablePan enableRotate enableZoom
     onStart={() => { flight.current = null; }}
+    onChange={() => {
+      const target = control.current?.target;
+      if (target) {
+        gl.domElement.dataset.cameraPosition = camera.position.toArray().join(",");
+        gl.domElement.dataset.cameraTarget = target.toArray().join(",");
+      }
+    }}
     minDistance={0.0000005} maxDistance={80} />;
 }
 
