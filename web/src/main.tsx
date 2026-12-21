@@ -23,6 +23,7 @@ import { Analysis } from "./Analysis";
 import { Overview } from "./Overview";
 import type { SizeMode } from "./bodySizing";
 import type { Focus } from "./Scene";
+import type { LightingMode } from "./InspectionLighting.tsx";
 import "./style.css";
 
 declare const __FILE__: string, __SHA__: string;
@@ -148,6 +149,8 @@ function Explorer({
     [timelineOpen, showTimeline] = useState(true),
     [immersive, setImmersive] = useState(false);
   const [sizeMode, setSizeMode] = useState<SizeMode>("enhanced");
+  const [lightingMode, setLightingMode] = useState<LightingMode>("physical");
+  const [navHelp, setNavHelp] = useState(false);
   const [origin, setOrigin] = useState<ViewOrigin>("sun");
   const [analysis, setAnalysis] = useState(false);
   const [display, setDisplay] = useState<SceneDisplay>({
@@ -179,6 +182,10 @@ function Explorer({
   const moon = d.lunar?.samples[i];
   const independent = d.lunar?.independent_arc;
   const s = d.samples[i];
+  const requestFocus = (body: Body | "reset" | "near-earth") => {
+    setFocus({ body });
+    setLightingMode(body === "earth" || body === "moon" ? "inspection" : "physical");
+  };
   const seek = (x: number) => {
     play(false);
     setI(step(x, 0, last));
@@ -229,6 +236,8 @@ function Explorer({
                 origin={origin}
                 display={display}
                 sizeMode={sizeMode}
+                lightingMode={lightingMode}
+                focusBody={requestFocus}
                 index={i}
                 selected={selected}
                 select={select}
@@ -319,7 +328,7 @@ function Explorer({
           <button
             disabled={failed}
             className="focus"
-            onClick={() => setFocus({ body: selected })}
+            onClick={() => requestFocus(selected)}
           >
             <Icon name="focus" />
             Focus selected
@@ -329,7 +338,7 @@ function Explorer({
             className="focus"
             onClick={() => {
               setOrigin("earth");
-              setFocus({ body: "near-earth" });
+              requestFocus("near-earth");
             }}
           >
             Near-Earth view
@@ -571,7 +580,7 @@ function Explorer({
           aria-label="Reset view"
           title="Reset view"
           disabled={failed}
-          onClick={() => setFocus({ body: "reset" })}
+          onClick={() => requestFocus("reset")}
         >
           <Icon name="reset" />
         </button>
