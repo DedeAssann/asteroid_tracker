@@ -6,6 +6,7 @@ import { resolveMoonIndex, moonCoveredEpochs } from "./overviewMoon.ts";
 import type { SizeMode } from "./bodySizing.ts";
 import type { CameraAction, HoverInfo } from "./OverviewScene.tsx";
 import type { FrameMode } from "./overviewFraming.ts";
+import type { LightingMode } from "./InspectionLighting.tsx";
 import "./overview.css";
 
 const OverviewScene = lazy(() => import("./OverviewScene.tsx"));
@@ -27,6 +28,9 @@ export function Overview({ entries, base, openSingle }: {
   const [frameMode, setFrameMode] = useState<FrameMode>("near-earth");
   const [sizeMode, setSizeMode] = useState<SizeMode>("enhanced");
   const [focus, setFocus] = useState<CameraAction>({ serial: 0 });
+  const [focusedBody, setFocusedBody] = useState<string>();
+  const [lightingMode, setLightingMode] = useState<LightingMode>("physical");
+  const [navHelp, setNavHelp] = useState(false);
   const [restore, setRestore] = useState(0);
   const [search, setSearch] = useState("");
   const [hover, setHover] = useState<HoverInfo>();
@@ -89,14 +93,24 @@ export function Overview({ entries, base, openSingle }: {
     ?? entries.find(e => e.spkid === selected) ?? entries[0];
   const choose = (spkid: string) => { selectedRef.current = spkid; setSelected(spkid); };
   const seek = (next: number) => setAt(Math.max(0, Math.min(max, next)));
+  const focusBody = (id: string) => {
+    if (id === "301" && !moon) return;
+    if (id !== "301" && id !== "399" && id !== "10" &&
+      !epoch?.objects.some(o => o.orbit.entry.spkid === id)) return;
+    setFocusedBody(id);
+    setLightingMode(id === "301" || id === "399" ? "inspection" : "physical");
+    setFocus(s => ({ target: id, serial: s.serial + 1 }));
+  };
   const focusSelected = () => {
-    if (moonSelected) setFocus(s => ({ target: "301", serial: s.serial + 1 }));
-    else if (current) setFocus(s => ({ target: current.orbit.entry.spkid, serial: s.serial + 1 }));
+    if (moonSelected) focusBody("301");
+    else if (current) focusBody(current.orbit.entry.spkid);
   };
   const enterDetail = (nextMode: FrameMode = "near-earth") => {
     setStage("detail"); setFrameMode(nextMode);
   };
   const returnOverview = () => {
+    setFocusedBody(undefined);
+    setLightingMode("physical");
     setIsolated(false);
     setRestore(n => n + 1);
   };
@@ -131,10 +145,12 @@ export function Overview({ entries, base, openSingle }: {
         <OverviewScene epoch={epoch} selected={selected} isolated={isolated}
           onSelect={spkid => { choose(spkid); if (stage === "home") enterDetail(); }}
           onSelectMoon={() => { choose("301"); setInspectorOpen(true); if (stage === "home") enterDetail(); }}
+          onFocusBody={focusBody}
           focus={focus} restore={restore} mode={frameMode}
           showGuides={showGuides && stage === "detail"} showTrails={showTrails}
           moon={moon} showMoon={showMoon} showMoonPath={showMoonPath}
-          stage={stage} sizeMode={sizeMode} onHover={setHover} />
+          stage={stage} sizeMode={sizeMode}
+          focusedBody={focusedBody} lightingMode={lightingMode} onHover={setHover} />
       </Suspense> : <div className="notice" role="status">
         {!inventory && !loadingError ? "Verifying catalogue datasets…" :
           loadingError ?? "No common verified epoch for two asteroids. Use the single-object inspector or acquire matching Horizons grids."}
@@ -168,6 +184,10 @@ export function Overview({ entries, base, openSingle }: {
       <div className="atlas-header-right">
         <span className="atlas-source"><i aria-hidden="true" />
           {testFixture ? "SYNTHETIC TEST FIXTURE" : "JPL HORIZONS VERIFIED"}</span>
+        <button className="atlas-icon-button" aria-label="Camera navigation help"
+          aria-expanded={navHelp} onClick={() => setNavHelp(v => !v)} title="Camera navigation help">?</button>
+        <button className="atlas-icon-button" aria-label="Reset camera view"
+          onClick={returnOverview} title="Reset camera view">↶</button>
         <button className="atlas-icon-button" aria-label="Toggle immersive mode"
           aria-pressed={immersive} onClick={() => setImmersive(v => !v)}
           title="Toggle immersive mode">⛶</button>
@@ -193,6 +213,20 @@ export function Overview({ entries, base, openSingle }: {
       <p className="atlas-moon-indicator">{moon ? "MOON 301 · VERIFIED HORIZONS EPHEMERIS" : "MOON EPHEMERIS UNAVAILABLE AT THIS EPOCH"}</p>
     </section>}
 
+    {navHelp && <aside className="atlas-navigation-help" aria-label="3D camera navigation">
+      <strong>Navigate the scene</strong>
+      <p>Left-drag / one finger · Orbit</p><p>Right-drag / two fingers · Pan</p>
+      <p>Wheel / pinch · Zoom</p><p>Double-click or double-tap · Focus</p>
+      <button onClick={() => setNavHelp(false)}>Close</button>
+    </aside>}
+    {focusedBody && (focusedBody === "301" || focusedBody === "399") && stage === "detail" &&
+      <div className="atlas-lighting-control" aria-label="Celestial illumination">
+        <label>Illumination <select aria-label="Celestial lighting mode" value={lightingMode}
+          onChange={event => setLightingMode(event.target.value as LightingMode)}>
+          <option value="inspection">Inspection lighting · illustrative</option>
+          <option value="physical">Physical sunlight</option>
+        </select></label>
+      </div>}
     {stage === "detail" && <section className={"atlas-rail" + (panelOpen ? "" : " folded")} aria-label="Asteroid selection">
       <div className="atlas-rail-head">
         <div><span className="atlas-eyebrow">01 / OBJECT INDEX</span>
