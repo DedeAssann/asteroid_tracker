@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { activateBody } from "./cameraNavigation.ts";
 import type { SizeMode } from "./bodySizing.ts";
 import { renderedRadius, SURFACE_EMISSIVE_INTENSITY, type CelestialName } from "./celestialScale.ts";
 
@@ -89,13 +90,14 @@ export function solarSurfaceTexture() {
 }
 
 export function CelestialBody({
-  body, position, mode, onHover, onSelect,
+  body, position, mode, onHover, onSelect, onFocus,
 }: {
   body: CelestialName;
   position: [number, number, number];
   mode: SizeMode;
   onHover: (info?: CelestialHover) => void;
   onSelect?: () => void;
+  onFocus?: () => void;
 }) {
   const visual = useRef<THREE.Mesh>(null);
   const hitbox = useRef<THREE.Mesh>(null);
@@ -146,7 +148,12 @@ export function CelestialBody({
         event.stopPropagation(); setHovered(false);
         gl.domElement.style.cursor = ""; onHover(undefined);
       }}
-      onClick={event => { if (onSelect) { event.stopPropagation(); onSelect(); } }}>
+      onClick={event => {
+        event.stopPropagation();
+        const action = activateBody(gl.domElement, body, event.nativeEvent);
+        if (action === "focus") (onFocus ?? onSelect)?.();
+        else if (action === "select") onSelect?.();
+      }}>
       <sphereGeometry args={[1, 24, 16]} />
       <meshBasicMaterial colorWrite={false} depthWrite={false}
         transparent opacity={0} />
