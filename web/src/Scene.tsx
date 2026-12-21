@@ -412,7 +412,7 @@ function World({
       <primitive object={sunlightTarget} position={point("earth")} />
       <directionalLight position={point("sun")} target={sunlightTarget} intensity={2.3} />
       <ambientLight intensity={0.055} />
-      <InspectionFill mode={lightingMode} target={
+      <InspectionFill mode={lightingMode} sizeMode={sizeMode} target={
         focus.body === "earth" || (focus.body === "moon" && data.lunar)
           ? { body: focus.body as "earth" | "moon", point: point(focus.body) .toArray() as [number, number, number] }
           : undefined
