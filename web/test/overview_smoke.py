@@ -124,6 +124,12 @@ def run(browser, touch):
     expect(inspector.get_by_text("EARTH–MOON SEPARATION")).to_be_visible()
     expect(inspector).to_contain_text("384,400")
     nav.get_by_role("button", name="Focus").click()
+    lighting = page.get_by_label("Celestial lighting mode")
+    expect(lighting).to_have_value("inspection")
+    lighting.select_option("physical")
+    expect(lighting).to_have_value("physical")
+    lighting.select_option("inspection")
+    expect(lighting).to_have_value("inspection")
     page.wait_for_timeout(1250)  # let the camera transition finish before visual evidence
     capture(page, "moon-focus", touch)
     expect(page.get_by_text("No common verified epoch")).to_have_count(0)
@@ -154,6 +160,7 @@ def run(browser, touch):
     expect(nav.get_by_role("button", name="Show all")).to_have_attribute("aria-pressed", "true")
     nav.get_by_role("button", name="Focus").click()
     nav.get_by_role("button", name="Return to overview").click()
+    expect(page.get_by_label("Celestial lighting mode")).to_have_count(0)
     expect(nav.get_by_role("button", name="Isolate")).to_have_attribute("aria-pressed", "false")
     phase[0] = "switching to single-object inspector"
     page.get_by_role("button", name="Single-object inspector").click()
