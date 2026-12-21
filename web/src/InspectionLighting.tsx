@@ -21,7 +21,7 @@ export function InspectionFill({
   useFrame((_, delta) => {
     const light = lamp.current;
     if (!light) return;
-    const goal = target && mode === "inspection" ? 5 : 0;
+    const goal = target && mode === "inspection" ? 1.65 : 0;
     light.intensity = THREE.MathUtils.damp(light.intensity, goal, 5, delta);
     if (!target || light.intensity < 0.001) return;
     const center = new THREE.Vector3(...target.point);
@@ -36,6 +36,6 @@ export function InspectionFill({
   return <>
     <primitive object={marker} />
     <spotLight ref={lamp} target={marker} intensity={0} angle={0.85}
-      penumbra={0.45} decay={2} castShadow={false} color="#f4f4ff" />
+      penumbra={0.45} decay={0} castShadow={false} color="#f4f4ff" />
   </>;
 }
