@@ -264,7 +264,7 @@ export function Overview({ entries, base, openSingle }: {
             aria-pressed={earthSelected} onClick={() => choose("399")}>
             <span className="atlas-object-dot atlas-earth-dot" aria-hidden="true"/>
             <span className="atlas-object-name">Earth <small>JPL Horizons · 399</small></span>
-            <span className="atlas-object-distance">CENTER</span>
+            <span className="atlas-object-distance">399</span>
           </button>}
           {frameMode === "heliocentric" && "sun 10".includes(search.toLowerCase()) && <button
             className={"atlas-object-item atlas-major-body" + (sunSelected ? " selected" : "")}
@@ -288,7 +288,9 @@ export function Overview({ entries, base, openSingle }: {
             <span className="atlas-object-name">Moon <small>JPL Horizons · 301</small></span>
             <span className="atlas-object-distance">{display(moon.sample.earth_moon_km, 0)}<small>KM</small></span>
           </button>}
-          {epoch && !visible.length && !(moon && showMoon && "moon 301".includes(search.toLowerCase())) &&
+          {epoch && !visible.length && !"earth 399".includes(search.toLowerCase()) &&
+            !(frameMode === "heliocentric" && "sun 10".includes(search.toLowerCase())) &&
+            !(moon && showMoon && "moon 301".includes(search.toLowerCase())) &&
             <p className="atlas-empty">No objects match the filter.</p>}
         </div>
         <div className="atlas-object-controls">
