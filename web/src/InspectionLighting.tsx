@@ -5,17 +5,19 @@
 import { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { BODY_GEOMETRIC_RADIUS_AU, type CelestialName } from "./celestialScale.ts";
+import { renderedRadius, type CelestialName } from "./celestialScale.ts";
+import type { SizeMode } from "./bodySizing.ts";
 
 export type LightingMode = "physical" | "inspection";
 
 export function InspectionFill({
-  target, mode,
+  target, mode, sizeMode,
 }: {
   target?: { body: Extract<CelestialName, "earth" | "moon">; point: [number, number, number] };
   mode: LightingMode;
+  sizeMode: SizeMode;
 }) {
-  const { camera, invalidate } = useThree();
+  const { camera, size, invalidate } = useThree();
   const lamp = useRef<THREE.SpotLight>(null);
   const marker = useMemo(() => new THREE.Object3D(), []);
   useFrame((_, delta) => {
@@ -28,9 +30,16 @@ export function InspectionFill({
     const center = new THREE.Vector3(...target.point);
     const ray = camera.position.clone().sub(center).normalize();
     if (ray.lengthSq() < 0.01) ray.set(0, 0, 1);
-    const r = BODY_GEOMETRIC_RADIUS_AU[target.body];
-    light.position.copy(center).addScaledVector(ray, r * 9);
-    light.distance = r * 25;
+    // The earlier light was placed using the physical radius even when
+    // the displayed Earth/Moon was enhanced to dozens of pixels. It ended
+    // up inside the rendered globe and failed to illuminate its surface.
+    const depth = Math.max(1e-8, -center.clone().applyMatrix4(camera.matrixWorldInverse).z);
+    const perspective = camera as THREE.PerspectiveCamera;
+    const unitsPerPixel = 2 * depth * Math.tan(THREE.MathUtils.degToRad(perspective.fov) / 2) /
+      Math.max(1, size.height);
+    const visibleRadius = renderedRadius(target.body, sizeMode, unitsPerPixel);
+    light.position.copy(center).addScaledVector(ray, visibleRadius * 5);
+    light.distance = visibleRadius * 35;
     marker.position.copy(center);
     marker.updateMatrixWorld();
   });
