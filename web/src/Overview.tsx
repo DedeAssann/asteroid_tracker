@@ -150,7 +150,13 @@ export function Overview({ entries, base, openSingle }: {
         <OverviewScene epoch={epoch} selected={selected} isolated={isolated}
           onSelect={spkid => { choose(spkid); if (stage === "home") enterDetail(); }}
           onSelectMoon={() => { choose("301"); setInspectorOpen(true); if (stage === "home") enterDetail(); }}
-          onFocusBody={focusBody}
+          onFocusBody={id => {
+            if (stage === "home") {
+              setStage("detail");
+              setFrameMode(id === "10" ? "heliocentric" : "near-earth");
+            }
+            focusBody(id);
+          }}
           focus={focus} restore={restore} mode={frameMode}
           showGuides={showGuides && stage === "detail"} showTrails={showTrails}
           moon={moon} showMoon={showMoon} showMoonPath={showMoonPath}
