@@ -266,12 +266,12 @@ function World(props: OverviewSceneProps) {
     <directionalLight position={position(objects[0].sample, "sun", origin)}
       target={solarTarget} intensity={2.3} />
     {mode === "heliocentric" && <CelestialBody body="sun" position={[0, 0, 0]}
-      mode={sizeMode} onHover={onHover} onSelect={() => props.onFocusBody("10")} />}
+      mode={sizeMode} onHover={onHover} onFocus={() => props.onFocusBody("10")} />}
     <CelestialBody body="earth" position={earth} mode={sizeMode} onHover={onHover}
-      onSelect={() => props.onFocusBody("399")} />
+      onFocus={() => props.onFocusBody("399")} />
     {showMoon && moon && <CelestialBody body="moon"
       position={moonPosition(moon.sample, origin)} mode={sizeMode} onHover={onHover}
-      onSelect={props.onSelectMoon} />}
+      onSelect={props.onSelectMoon} onFocus={() => props.onFocusBody("301")} />}
     {showMoon && showMoonPath && moon && moon.track.length > 1 && <Line
       points={moon.track.map(sample => moonPosition(sample, origin))}
       color="#c6d9ee" lineWidth={1.5} transparent opacity={0.76}
