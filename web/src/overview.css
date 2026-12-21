@@ -492,3 +492,28 @@
     linear-gradient(180deg, #01020740, transparent 22%, transparent 76%, #0102078a);
 }
 .atlas { background: #010207; }
+
+/* Navigation is canvas-only; normal page controls remain scrollable. */
+.atlas canvas { touch-action: none; }
+.atlas-navigation-help, .atlas-lighting-control {
+  position: absolute; z-index: 19; right: 24px;
+  max-width: 260px; border: 1px solid #9cb7dc54;
+  border-radius: 12px; background: #070f23ed;
+  backdrop-filter: blur(18px); padding: 12px 14px;
+  box-shadow: 0 12px 40px #0007;
+  color: #bed6ec; font-size: 11px;
+}
+.atlas-navigation-help { top: 88px; }
+.atlas-navigation-help strong { font-weight: 450; color: #eef7ff; }
+.atlas-navigation-help p { margin: 8px 0; }
+.atlas-navigation-help button { border: 1px solid #8cc9eb55; border-radius: 999px;
+  padding: 5px 12px; font-size: 11px; }
+.atlas-lighting-control { bottom: 181px; }
+.atlas-lighting-control label { display: grid; gap: 7px; color: #90b2c9;
+  font: 10px Consolas, monospace; }
+.atlas-lighting-control select { background: #0c1930; color: #e3f2ff;
+  border: 1px solid #9cb7dc44; border-radius: 8px; padding: 7px; font-size: 11px; }
+@media (max-width: 680px) {
+  .atlas-navigation-help { top: 98px; max-width: 210px; }
+  .atlas-lighting-control { bottom: 166px; right: 12px; max-width: 210px; }
+}
