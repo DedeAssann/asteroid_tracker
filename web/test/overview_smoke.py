@@ -64,6 +64,16 @@ def run(browser, touch):
         cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
         page.wait_for_timeout(400)
         assert before_pan != canvas.get_attribute("data-camera-target"), "Two-finger pan inactive"
+        before_pinch = canvas.get_attribute("data-camera-position")
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [
+          {"x": x - 25, "y": y, "id": 4}, {"x": x + 25, "y": y, "id": 5}]})
+        for i in range(1, 8):
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [
+              {"x": x - 25 - i * 6, "y": y, "id": 4},
+              {"x": x + 25 + i * 6, "y": y, "id": 5}]})
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        page.wait_for_timeout(350)
+        assert before_pinch != canvas.get_attribute("data-camera-position"), "Two-finger pinch zoom inactive"
         cdp.detach()
         capture(page, "mobile-touch-navigation", touch)
         page.get_by_role("button", name="Reset camera view").click()
