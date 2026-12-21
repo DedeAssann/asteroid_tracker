@@ -83,6 +83,9 @@ export function Overview({ entries, base, openSingle }: {
   }, [epoch]);
   const current = epoch?.objects.find(item => item.orbit.entry.spkid === selected);
   const moonSelected = selected === "301" && !!moon && showMoon;
+  const earthSelected = selected === "399";
+  const sunSelected = selected === "10" && frameMode === "heliocentric";
+  const planetarySelected = earthSelected || sunSelected || moonSelected;
   const hoverItem = hover?.kind === "asteroid"
     ? epoch?.objects.find(item => item.orbit.entry.spkid === hover.id) : undefined;
   useEffect(() => { setHover(undefined); }, [frameMode, epoch?.jd]);
@@ -103,6 +106,8 @@ export function Overview({ entries, base, openSingle }: {
   };
   const focusSelected = () => {
     if (moonSelected) focusBody("301");
+    else if (earthSelected) focusBody("399");
+    else if (sunSelected) focusBody("10");
     else if (current) focusBody(current.orbit.entry.spkid);
   };
   const enterDetail = (nextMode: FrameMode = "near-earth") => {
@@ -253,7 +258,21 @@ export function Overview({ entries, base, openSingle }: {
           <input type="search" aria-label="Filter visible asteroids" placeholder="Search designation or SPK"
             value={search} onChange={event => setSearch(event.target.value)} />
         </label>
-        <div className="atlas-object-list">
+        <div className="atlas-object-list" role="group" aria-label="Available celestial objects">
+          {"earth 399".includes(search.toLowerCase()) && <button
+            className={"atlas-object-item atlas-major-body" + (earthSelected ? " selected" : "")}
+            aria-pressed={earthSelected} onClick={() => choose("399")}>
+            <span className="atlas-object-dot atlas-earth-dot" aria-hidden="true"/>
+            <span className="atlas-object-name">Earth <small>JPL Horizons · 399</small></span>
+            <span className="atlas-object-distance">CENTER</span>
+          </button>}
+          {frameMode === "heliocentric" && "sun 10".includes(search.toLowerCase()) && <button
+            className={"atlas-object-item atlas-major-body" + (sunSelected ? " selected" : "")}
+            aria-pressed={sunSelected} onClick={() => choose("10")}>
+            <span className="atlas-object-dot atlas-sun-dot" aria-hidden="true"/>
+            <span className="atlas-object-name">Sun <small>Reference origin · 10</small></span>
+            <span className="atlas-object-distance">ORIGIN</span>
+          </button>}
           {visible.map(({ orbit, sample }) => <button key={orbit.entry.spkid}
             className={"atlas-object-item" + (selected === orbit.entry.spkid ? " selected" : "")}
             aria-pressed={selected === orbit.entry.spkid} onClick={() => choose(orbit.entry.spkid)}>
@@ -273,9 +292,9 @@ export function Overview({ entries, base, openSingle }: {
             <p className="atlas-empty">No objects match the filter.</p>}
         </div>
         <div className="atlas-object-controls">
-          <button disabled={!current && !moonSelected} aria-pressed={isolated} onClick={() => setIsolated(v => !v)}>
+          <button disabled={!current} aria-pressed={isolated} onClick={() => setIsolated(v => !v)}>
             {isolated ? "Show all" : "Isolate"}</button>
-          <button disabled={!current && !moonSelected} onClick={focusSelected}>Focus ↗</button>
+          <button disabled={!current && !planetarySelected} onClick={focusSelected}>Focus ↗</button>
           <button disabled={!epoch} className="atlas-return" onClick={returnOverview}>↶ &nbsp; Return to overview</button>
         </div>
         <div className="atlas-rail-footer">
@@ -310,8 +329,8 @@ export function Overview({ entries, base, openSingle }: {
       {inspectorOpen && <>
         <div className="atlas-inspector-heading">
           <span className="atlas-inspector-ident">SELECTED BODY</span>
-          <h2>{moonSelected ? "Moon" : selectedItem?.designation ?? "No selection"}</h2>
-          <p>{moonSelected ? "COMMAND 301" : "SPK " + (selectedItem?.spkid ?? "—")}
+          <h2>{moonSelected ? "Moon" : earthSelected ? "Earth" : sunSelected ? "Sun" : selectedItem?.designation ?? "No selection"}</h2>
+          <p>{moonSelected ? "COMMAND 301" : earthSelected ? "COMMAND 399" : sunSelected ? "COMMAND 10" : "SPK " + (selectedItem?.spkid ?? "—")}
             <span className="atlas-separator">/</span> NASA/JPL Horizons</p>
         </div>
         {moonSelected && moon ? <>
@@ -330,6 +349,25 @@ export function Overview({ entries, base, openSingle }: {
           </details>
           <p className="atlas-moon-source-note">Source: verified {moon.source} lunar ephemerides
             from {moon.designation}. Positions are not interpolated.</p>
+        </> : earthSelected && epoch ? <>
+          <div className="atlas-readout-feature">
+            <span>EARTH GEOCENTER</span><strong>399</strong>
+            <p>Source: synchronized JPL Horizons reference</p>
+          </div>
+          <div className="atlas-data-grid"><div><span>BODY</span>
+            <strong>Earth</strong><small>Geographic appearance illustrative</small></div>
+            <div><span>JD TDB</span><strong>{epoch.jd}</strong><small>exact sample epoch</small></div></div>
+          <details className="atlas-coordinates">
+            <summary>Heliocentric coordinates <span>KM</span></summary>
+            {epoch.objects[0].sample.earth.map((value, i) =>
+              <div key={i}><span>{"XYZ"[i]}</span><strong>{display(value)}</strong></div>)}
+          </details>
+        </> : sunSelected && epoch ? <>
+          <div className="atlas-readout-feature"><span>HELIOCENTRIC ORIGIN</span>
+            <strong>Sun · 10</strong><p>JPL Horizons coordinate reference</p></div>
+          <div className="atlas-data-grid"><div><span>COORDINATES</span>
+            <strong>0, 0, 0</strong><small>Sun-centered frame · km</small></div>
+            <div><span>JD TDB</span><strong>{epoch.jd}</strong><small>exact sample epoch</small></div></div>
         </> : current ? <>
           <div className="atlas-readout-feature">
             <span>EARTH SEPARATION</span>
