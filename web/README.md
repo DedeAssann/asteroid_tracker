@@ -551,3 +551,38 @@ gestures by comparing read-only camera state and capture test-asset
 screenshots. Mobile gesture behavior should also be checked on a physical
 touchscreen, because synthetic browser touch events do not perfectly model
 all trackpads or mobile input devices.
+
+### v0.5: compact workspace, lunar context and focused illumination
+
+The orbital atlas displays a narrower object index and telemetry inspector.
+Additional scientific settings are behind **Display & scientific options**.
+The illumination selector has moved there; it no longer floats above the scene.
+The shorter **Time Navigation** bar can be folded to a single epoch/date strip
+and re-expanded without resetting playback position.
+
+**Illumination:** The multi-object viewer uses the usual Sun-relative shaded
+material except when Earth or Moon is explicitly focused *and* illustrative
+inspection lighting is selected. In that case the inspected body alone switches
+to a non-shadowed, texture-preserving surface shader (rather than relying on
+a tiny spot lamp that could be located inside an enhanced-size globe). The
+Sun and all other objects remain on their normal materials. Re-select
+**Physical sunlight** in the expanded object settings to restore the
+solar terminator. This is purely a visual mode, never a measurement.
+
+**Solar frame lunar geometry:** In heliocentric coordinates, genuine Moon and
+Earth positions naturally lie nearly on the same Sun-centered orbital path,
+since lunar motion is small compared with Earth's ~1 au displacement. A
+second optional **Magnified lunar context** path now plots the *measured*
+Earth-relative Moon vectors near Earth, enlarged **35× for visibility**.
+Its optional duplicate marker is an illustrative view guide, **not an
+additional physical Moon**. The original Sun-centered lunar positions are
+always retained unchanged; the auxiliary arc is labelled in the scene legend
+and may be hidden. The guide never fills in gaps or closes an incomplete arc.
+
+The short **Earth heliocentric path** is now drawn directly from verified
+Earth Horizons samples available in the active dataset, even when Earth is
+focused. These usually cover the asteroid encounter window, not a full
+annual orbit. A full Earth orbit or longer lunar revolution display requires
+acquiring longer source ephemerides; no orbit is fabricated to fill gaps.
+In an Earth-centered scene, Earth's own position is naturally fixed at the
+origin; the geocentric Moon's measured path is shown instead.
