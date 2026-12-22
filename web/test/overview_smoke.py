@@ -170,6 +170,8 @@ def run(browser, touch):
     )
     phase[0] = "orbital context toggle"
     page.get_by_role("button", name="Orbital context").click()
+    expect(nav.get_by_role("button", name="Magnified lunar context")).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_label("Visualization reference")).to_contain_text("MOON RELATIVE ARC")
     capture(page, "orbital-context", touch)
     expect(page.get_by_role("button", name="Orbital context")).to_have_attribute(
         "aria-pressed", "true"
@@ -179,6 +181,13 @@ def run(browser, touch):
     expect(page.get_by_role("button", name="Encounter detail")).to_have_attribute(
         "aria-pressed", "true"
     )
+    timeline = page.get_by_label("Shared timeline")
+    expect(timeline.get_by_role("button", name="Collapse timeline")).to_be_visible()
+    timeline.get_by_role("button", name="Collapse timeline").click()
+    expect(timeline.get_by_role("button", name="Expand timeline")).to_be_visible()
+    expect(page.get_by_label("Shared TDB epoch")).to_have_count(0)
+    capture(page, "timeline-collapsed", touch)
+    timeline.get_by_role("button", name="Expand timeline").click()
     epoch = page.get_by_label("Shared TDB epoch")
     epoch.fill("5")
     expect(epoch).to_have_value("5")
