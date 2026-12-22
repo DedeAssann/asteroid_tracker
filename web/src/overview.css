@@ -556,3 +556,58 @@
   .atlas-object-list { max-height: 27dvh; min-height: min(100px, 16dvh); }
   .atlas-object-item { min-height: 61px; padding: 9px 10px; }
 }
+
+/* v0.5 final-stage compact scientific chrome: no floating lighting overlay. */
+.atlas-rail:not(.folded) {
+  width: clamp(226px, 18.5vw, 255px);
+  max-height: min(74dvh, calc(100dvh - 145px));
+  padding: 12px;
+}
+.atlas-inspector:not(.folded) {
+  width: clamp(222px, 19vw, 255px);
+  padding: 13px 15px;
+  max-height: min(73dvh, calc(100dvh - 145px));
+}
+.atlas-inspector-heading { padding-top: 9px; }
+.atlas-readout-feature { padding: 11px 0; }
+.atlas-data-grid { padding: 10px 0; }
+.atlas-object-list { max-height: min(40dvh, 360px); }
+.atlas-object-item { min-height: 60px; padding: 9px 9px; }
+.atlas .atlas-timeline {
+  width: min(520px, calc(100vw - 460px));
+  min-width: 290px;
+  bottom: 13px;
+  padding: 9px 15px 7px;
+  border-radius: 13px;
+}
+.atlas-time-top { align-items: center; gap: 7px; }
+.atlas-time-top > div { gap: 2px; min-width: 0; flex: 1; }
+.atlas-time-top strong { font-size: 11px; }
+.atlas-time-top small { font-size: 9px; }
+.atlas-time-count { padding-top: 0; font-size: 9px; }
+.atlas-timeline-toggle {
+  border: 1px solid #8cc9eb55 !important;
+  border-radius: 8px; width: 26px; min-width: 26px; height: 26px;
+  min-height: 26px; color: #b7ddeb; padding: 0; font-size: 15px;
+}
+.atlas .atlas-timeline.folded {
+  width: min(315px, calc(100vw - 40px)); padding: 7px 10px;
+}
+.atlas-timeline.folded .atlas-time-top strong { font-size: 10px; }
+.atlas-timeline.folded .atlas-time-top small { display: none; }
+.atlas-timeline.folded .atlas-time-count { font-size: 9px; }
+.atlas-scrub { margin: 7px 0 5px; }
+.atlas-time-foot { font-size: 8px; }
+.atlas-legend { bottom: 128px; }
+@media (max-width: 970px) and (min-width: 681px) {
+  .atlas-rail:not(.folded) { width: min(245px, 27vw); }
+  .atlas-inspector:not(.folded) { width: min(240px, 27vw); }
+  .atlas .atlas-timeline { width: min(480px, 50vw); min-width: 255px; }
+}
+@media (max-width: 680px) {
+  .atlas-rail:not(.folded) { width: min(242px, 70vw); max-height: min(47dvh, 380px); }
+  .atlas-inspector:not(.folded) { width: min(205px, 52vw); max-height: min(27dvh, 215px); }
+  .atlas .atlas-timeline { width: calc(100vw - 20px); min-width: 0; bottom: 8px; }
+  .atlas .atlas-timeline.folded { width: min(290px, calc(100vw - 20px)); left: 50%; transform: translateX(-50%); right: auto; }
+  .atlas-legend { bottom: 132px; }
+}
