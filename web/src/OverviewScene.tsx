@@ -9,7 +9,7 @@ import { CelestialBody } from "./CelestialBody.tsx";
 import { BODY_GEOMETRIC_RADIUS_AU } from "./celestialScale.ts";
 import type { SizeMode } from "./bodySizing.ts";
 import { Starfield } from "./Starfield.tsx";
-import { InspectionFill, type LightingMode } from "./InspectionLighting.tsx";
+import type { LightingMode } from "./InspectionLighting.tsx";
 import { bindCanvasNavigation, MOUSE_GESTURES, TOUCH_GESTURES, activateBody } from "./cameraNavigation.ts";
 import * as THREE from "three";
 import { position, type ViewOrigin } from "./data.ts";
@@ -271,19 +271,18 @@ function World(props: OverviewSceneProps) {
     <color attach="background" args={["#010207"]} />
     <Starfield />
     <ambientLight intensity={0.055} />
-    <InspectionFill mode={lightingMode} sizeMode={sizeMode} target={focusedBody === "399"
-      ? { body: "earth", point: earth }
-      : focusedBody === "301" && moon
-        ? { body: "moon", point: moonPosition(moon.sample, origin) } : undefined} />
+    {/* Inspection mode changes only the focused surface shader, not other bodies. */}
     <primitive object={solarTarget} position={earth} />
     <directionalLight position={position(objects[0].sample, "sun", origin)}
       target={solarTarget} intensity={2.3} />
     {mode === "heliocentric" && <CelestialBody body="sun" position={[0, 0, 0]}
       mode={sizeMode} onHover={onHover} onFocus={() => props.onFocusBody("10")} />}
     <CelestialBody body="earth" position={earth} mode={sizeMode} onHover={onHover}
+      inspection={lightingMode === "inspection" && focusedBody === "399"}
       onFocus={() => props.onFocusBody("399")} />
     {showMoon && moon && <CelestialBody body="moon"
       position={moonPosition(moon.sample, origin)} mode={sizeMode} onHover={onHover}
+      inspection={lightingMode === "inspection" && focusedBody === "301"}
       onSelect={props.onSelectMoon} onFocus={() => props.onFocusBody("301")} />}
     {showMoon && showMoonPath && moon && moon.track.length > 1 && <Line
       points={moon.track.map(sample => moonPosition(sample, origin))}
