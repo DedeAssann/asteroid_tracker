@@ -44,6 +44,7 @@ export function Overview({ entries, base, openSingle }: {
   const [showTrails, setShowTrails] = useState(true);
   const [showMoon, setShowMoon] = useState(true);
   const [showMoonPath, setShowMoonPath] = useState(true);
+  const [showLunarContext, setShowLunarContext] = useState(true);
   const [moonEpochsOnly, setMoonEpochsOnly] = useState(true);
   const [immersive, setImmersive] = useState(false);
   const selectedRef = useRef<string | undefined>(undefined);
@@ -166,6 +167,7 @@ export function Overview({ entries, base, openSingle }: {
           focus={focus} restore={restore} mode={frameMode}
           showGuides={showGuides && stage === "detail"} showTrails={showTrails}
           moon={moon} showMoon={showMoon} showMoonPath={showMoonPath}
+          showLunarContext={showLunarContext}
           stage={stage} sizeMode={sizeMode}
           focusedBody={focusedBody} lightingMode={lightingMode} onHover={setHover} />
       </Suspense> : <div className="notice" role="status">
@@ -313,6 +315,9 @@ export function Overview({ entries, base, openSingle }: {
           <button aria-pressed={showTrails} onClick={() => setShowTrails(v => !v)}>Horizons trails <span>{showTrails ? "ON" : "OFF"}</span></button>
           <button aria-pressed={showMoon} onClick={() => setShowMoon(v => !v)}>Moon {moon ? "(301)" : "(unavailable)"} <span>{showMoon ? "ON" : "OFF"}</span></button>
           <button aria-pressed={showMoonPath} onClick={() => setShowMoonPath(v => !v)}>Moon Horizons arc <span>{showMoonPath ? "ON" : "OFF"}</span></button>
+          <button aria-pressed={showLunarContext} onClick={() => setShowLunarContext(v => !v)}>
+            Magnified lunar context <span>{showLunarContext ? "ON" : "OFF"}</span>
+          </button>
           <button aria-pressed={lunarFiltered} disabled={!moonAvailableEpochs.length}
             onClick={() => setMoonEpochsOnly(v => !v)}>
             Moon-verified epochs <span>{lunarFiltered ? "ON" : "OFF"}</span>
@@ -403,6 +408,8 @@ export function Overview({ entries, base, openSingle }: {
     {stage === "detail" && <div className="atlas-legend" aria-label="Visualization reference">
       <span className="atlas-legend-dash" /> ACTUAL HORIZONS SAMPLES
       {frameMode === "near-earth" && showGuides && <><span className="atlas-legend-ring"/> 1 / 3 / 5 LD REFERENCE RINGS</>}
+      {frameMode === "heliocentric" && showMoon && showLunarContext && moon && moon.track.length > 1 &&
+        <><span className="atlas-legend-ring"/> MOON RELATIVE ARC ×35 · VIEW GUIDE ONLY</>}
       <span className="atlas-legend-dot"/> SYMBOLIC MARKERS
     </div>}
 
