@@ -56,7 +56,13 @@ export function resolveMoonIndex(orbits: VerifiedOrbit[]): MoonIndex {
     }
     entries.sort((a, b) => Number(a.source === "independent") -
       Number(b.source === "independent") || a.designation.localeCompare(b.designation));
-    epochs.set(jd, entries[0]);
+    // Use the synchronized sample for the point if available, but retain the
+    // longest VERIFIED independent arc for a meaningful lunar revolution.
+    // Its data never replaces the synchronized point or modifies positions.
+    const longest = [...entries].sort((a, b) =>
+      b.track.length - a.track.length ||
+      Number(b.source === "independent") - Number(a.source === "independent"))[0];
+    epochs.set(jd, { ...entries[0], track: longest.track });
   }
   return { epochs, conflicts, sourceCount };
 }
