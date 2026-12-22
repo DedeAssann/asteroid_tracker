@@ -70,3 +70,19 @@ test("lunar timeline uses only exact shared epochs, no sampled gap filling", () 
     ["2461387.5", "2461387.75"]);
   assert.equal(moonCoveredEpochs([{ jd: "2461387.6" }], index).length, 0);
 });
+
+test("synchronized Moon point retains exact source, while longest independent arc shows revolution", () => {
+  const jd = "2461387.5";
+  const sharedPoint = moonSample(jd, "390000");
+  const longArc = [
+    moonSample(jd, "390000"),
+    moonSample("2461394.5", "400000"),
+    moonSample("2461401.5", "380000"),
+  ];
+  const index = resolveMoonIndex([fixture("123", [sharedPoint], longArc)]);
+  const moon = index.epochs.get(jd);
+  assert.equal(moon.source, "synchronized");
+  assert.equal(moon.sample, sharedPoint);
+  assert.equal(moon.track.length, 3);
+  assert.deepEqual(moon.track.map(x => x.jd_tdb), longArc.map(x => x.jd_tdb));
+});
