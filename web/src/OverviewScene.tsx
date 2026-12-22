@@ -14,6 +14,7 @@ import { bindCanvasNavigation, MOUSE_GESTURES, TOUCH_GESTURES, activateBody } fr
 import * as THREE from "three";
 import { position, type ViewOrigin } from "./data.ts";
 import { AU_KM, LD_KM, moonPosition } from "./lunar.ts";
+import { lunarRelativeGuide } from "./lunarContextGuide.ts";
 import type { VerifiedMoon } from "./overviewMoon.ts";
 import type { EpochGroup, EpochObject } from "./epochResolver.ts";
 import { encounterFrame, type FrameMode } from "./overviewFraming.ts";
@@ -37,6 +38,7 @@ export type OverviewSceneProps = {
   moon?: VerifiedMoon;
   showMoon: boolean;
   showMoonPath: boolean;
+  showLunarContext: boolean;
   stage: "home" | "detail";
   sizeMode: SizeMode;
   lightingMode: LightingMode;
@@ -257,7 +259,7 @@ function Asteroid({ item, selected, onSelect, onFocusBody, onHover, mode }: {
 
 function World(props: OverviewSceneProps) {
   const { epoch, selected, isolated, onSelect, mode, showGuides, showTrails,
-    onHover, moon, showMoon, showMoonPath, sizeMode, stage, focusedBody, lightingMode } = props;
+    onHover, moon, showMoon, showMoonPath, showLunarContext, sizeMode, stage, focusedBody, lightingMode } = props;
   const [hovered, setHovered] = useState<string>();
   const objects = epoch.objects;
   const origin: ViewOrigin = mode === "near-earth" ? "earth" : "sun";
@@ -288,6 +290,22 @@ function World(props: OverviewSceneProps) {
       points={moon.track.map(sample => moonPosition(sample, origin))}
       color="#c6d9ee" lineWidth={1.5} transparent opacity={0.76}
       depthWrite={false} raycast={() => null}/>}
+    {showTrails && mode === "heliocentric" &&
+      objects[0].orbit.data.samples.length > 1 && <Line
+        points={objects[0].orbit.data.samples.map(sample => position(sample, "earth", "sun"))}
+        color="#6ebee4" lineWidth={1.8} transparent opacity={0.72}
+        depthWrite={false} raycast={() => null}/>}
+    {showMoon && showLunarContext && mode === "heliocentric" && moon &&
+      moon.track.length > 1 && <group>
+        <Line points={lunarRelativeGuide(moon.track, earth)}
+          color="#a6e2fc" lineWidth={1.7} transparent opacity={0.78}
+          depthWrite={false} raycast={() => null}/>
+        {/* Auxiliary view marker is not a physical Moon position. */}
+        <mesh position={lunarRelativeGuide([moon.sample], earth)[0]} raycast={() => null}>
+          <sphereGeometry args={[0.0045, 12, 12]}/>
+          <meshBasicMaterial color="#b4e9ff"/>
+        </mesh>
+      </group>}
     {showGuides && (mode === "near-earth"
       ? <group position={earth}>
           <ReferenceRing radius={LD_KM / AU_KM} opacity={0.29}/>
