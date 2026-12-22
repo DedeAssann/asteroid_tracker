@@ -38,6 +38,7 @@ export function Overview({ entries, base, openSingle }: {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [timelineOpen, setTimelineOpen] = useState(true);
   const [speed, setSpeed] = useState(4);
   const [showGuides, setShowGuides] = useState(true);
   const [showTrails, setShowTrails] = useState(true);
@@ -235,14 +236,6 @@ export function Overview({ entries, base, openSingle }: {
       <p>Wheel / pinch · Zoom</p><p>Double-click or double-tap · Focus</p>
       <button onClick={() => setNavHelp(false)}>Close</button>
     </aside>}
-    {focusedBody && (focusedBody === "301" || focusedBody === "399") && stage === "detail" &&
-      <div className="atlas-lighting-control" aria-label="Celestial illumination">
-        <label>Illumination <select aria-label="Celestial lighting mode" value={lightingMode}
-          onChange={event => setLightingMode(event.target.value as LightingMode)}>
-          <option value="inspection">Inspection lighting · illustrative</option>
-          <option value="physical">Physical sunlight</option>
-        </select></label>
-      </div>}
     {stage === "detail" && <section className={"atlas-rail" + (panelOpen ? "" : " folded")} aria-label="Asteroid selection">
       <div className="atlas-rail-head">
         <div><span className="atlas-eyebrow">01 / OBJECT INDEX</span>
@@ -300,6 +293,14 @@ export function Overview({ entries, base, openSingle }: {
           <button disabled={!epoch} className="atlas-return" onClick={returnOverview}>↶ &nbsp; Return to overview</button>
         </div>
         <details className="atlas-rail-advanced"><summary>Display & scientific options</summary>
+        {focusedBody && (focusedBody === "301" || focusedBody === "399") &&
+          <label className="atlas-size-control">Illumination
+            <select aria-label="Celestial lighting mode" value={lightingMode}
+              onChange={event => setLightingMode(event.target.value as LightingMode)}>
+              <option value="inspection">Inspection lighting · illustrative</option>
+              <option value="physical">Physical sunlight</option>
+            </select>
+          </label>}
         <div className="atlas-rail-footer">
           <label className="atlas-size-control">Body scale
             <select aria-label="Celestial body size mode" value={sizeMode}
@@ -405,14 +406,18 @@ export function Overview({ entries, base, openSingle }: {
       <span className="atlas-legend-dot"/> SYMBOLIC MARKERS
     </div>}
 
-    {stage === "detail" && <footer className="atlas-timeline" aria-label="Shared timeline">
+    {stage === "detail" && <footer className={"atlas-timeline" + (timelineOpen ? "" : " folded")} aria-label="Shared timeline">
       <div className="atlas-time-top">
+        <button className="atlas-timeline-toggle" aria-label={timelineOpen ? "Collapse timeline" : "Expand timeline"}
+          aria-expanded={timelineOpen} onClick={() => setTimelineOpen(v => !v)}>
+          {timelineOpen ? "⌄" : "⌃"}
+        </button>
         <div><span className="atlas-eyebrow">03 / TIME NAVIGATION</span>
           <strong>{date || (epoch ? "JD " + epoch.jd : "No shared epoch")}</strong>
           <small>{epoch ? "JD " + epoch.jd + " TDB" : "No shared epochs"}</small></div>
         <span className="atlas-time-count">{epochs.length ? `${Math.min(at, max) + 1} / ${epochs.length}` : "0 / 0"} SAMPLES</span>
       </div>
-      <div className="atlas-scrub">
+      {timelineOpen && <div className="atlas-scrub">
         <button aria-label="Previous shared epoch" disabled={!epoch || at === 0} onClick={() => seek(at - 1)}>⏮</button>
         <button className="atlas-play" aria-label={playing ? "Pause" : "Play"}
           disabled={!epoch} onClick={() => { if (at >= max) setAt(0); setPlaying(v => !v); }}>
@@ -427,11 +432,11 @@ export function Overview({ entries, base, openSingle }: {
           {[1, 4, 8, 12].map(rate => <option key={rate} value={rate}>{rate} / s</option>)}
         </select>
       </div>
-      <div className="atlas-time-foot">
+      {timelineOpen && <div className="atlas-time-foot">
         <span>{lunarFiltered ? "MOON + ASTEROID EXACT EPOCHS" : "EXACT VERIFIED EPOCHS"} · NO EXTRAPOLATION</span>
         <span>{frameMode === "near-earth" ? "EARTH-CENTERED" : "SUN-CENTERED"} · J2000 ECLIPTIC</span>
       </div>
-      {inventory && (errors > 0 || inventory.omitted > 0) && <details className="atlas-warnings">
+      {timelineOpen && inventory && (errors > 0 || inventory.omitted > 0) && <details className="atlas-warnings">
         <summary>Data availability / exclusions</summary>
         {inventory.omitted > 0 && <p>{inventory.omitted} entries beyond the first {MAX_OVERVIEW_ENTRIES} were not loaded.</p>}
         {inventory.failed.map((error, i) => <p key={i}>{error.designation}: {error.reason}</p>)}
