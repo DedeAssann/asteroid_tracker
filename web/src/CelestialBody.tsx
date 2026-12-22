@@ -90,11 +90,12 @@ export function solarSurfaceTexture() {
 }
 
 export function CelestialBody({
-  body, position, mode, onHover, onSelect, onFocus,
+  body, position, mode, onHover, onSelect, onFocus, inspection = false,
 }: {
   body: CelestialName;
   position: [number, number, number];
   mode: SizeMode;
+  inspection?: boolean;
   onHover: (info?: CelestialHover) => void;
   onSelect?: () => void;
   onFocus?: () => void;
@@ -127,6 +128,12 @@ export function CelestialBody({
         ? <meshBasicMaterial key={maps.color ? "sun-atlas" : "sun-fallback"}
             map={maps.color ?? solarTexture ?? null}
             color={maps.color ? "#ffffff" : "#ffe7ab"} toneMapped={false} />
+        : inspection ? <meshBasicMaterial
+          key={`${body}-inspection-${maps.color ? "textured" : "fallback"}`}
+          map={maps.color ?? null}
+          color={maps.color ? "#ffffff" : isEarth ? "#24659a" : "#949494"}
+          toneMapped
+        />
         : <meshStandardMaterial
           key={`${body}-${maps.color ? "textured" : "fallback"}-${maps.normal ? "normal" : "flat"}`}
           map={maps.color ?? null}
