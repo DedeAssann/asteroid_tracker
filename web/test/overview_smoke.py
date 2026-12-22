@@ -35,6 +35,9 @@ def run(browser, touch):
     page.get_by_role("button", name="Explore Earth encounters").click()
     nav = page.get_by_role("region", name="Asteroid selection")
     expect(nav).to_be_visible(timeout=10000)
+    expect(page.locator(".atlas-lighting-control")).to_have_count(0)
+    expect(page.get_by_role("button", name="Expand timeline")).to_have_attribute("aria-expanded", "false")
+    expect(page.get_by_label("Shared TDB epoch")).to_have_count(0)
     if touch:
         # Chrome DevTools touch injection drives the real browser input pipeline,
         # not JS-dispatched fake mouse events.
@@ -117,6 +120,8 @@ def run(browser, touch):
     expect(earth_item).to_be_in_viewport()
     capture(page, "encounter-enhanced", touch)
     nav.locator("summary").filter(has_text="Display & scientific options").click()
+    expect(nav.get_by_label("Celestial lighting mode")).to_have_value("inspection")
+    assert nav.bounding_box()["width"] <= 181
     size_picker = nav.get_by_label("Celestial body size mode")
     expect(size_picker).to_have_value("enhanced")
     size_picker.select_option("physical")
@@ -155,6 +160,9 @@ def run(browser, touch):
     earth_lighting = page.get_by_label("Celestial lighting mode")
     expect(earth_lighting).to_have_value("inspection")
     page.wait_for_timeout(1200)
+    expect(page.get_by_label("Visualization reference")).to_contain_text("COMBINED MOON")
+    expect(page.get_by_label("Visualization reference")).to_contain_text("LUNAR MOTION ×1")
+    assert inspector.bounding_box()["width"] <= 181
     capture(page, "earth-focus", touch)
     earth_lighting.select_option("physical")
     expect(earth_lighting).to_have_value("physical")
@@ -182,6 +190,8 @@ def run(browser, touch):
         "aria-pressed", "true"
     )
     # Timeline folding is independent of the selected epoch and other panels.
+    expect(page.get_by_role("button", name="Expand timeline")).to_be_visible()
+    page.get_by_role("button", name="Expand timeline").click()
     page.get_by_role("button", name="Collapse timeline").click()
     expect(page.get_by_label("Shared TDB epoch")).to_have_count(0)
     expect(page.get_by_role("button", name="Expand timeline")).to_have_attribute("aria-expanded", "false")

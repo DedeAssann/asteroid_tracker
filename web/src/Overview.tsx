@@ -7,6 +7,8 @@ import type { SizeMode } from "./bodySizing.ts";
 import type { CameraAction, HoverInfo } from "./OverviewScene.tsx";
 import type { FrameMode } from "./overviewFraming.ts";
 import type { LightingMode } from "./InspectionLighting.tsx";
+import { position } from "./data.ts";
+import { lunarTransportGuide } from "./lunarContextGuide.ts";
 import "./overview.css";
 
 const OverviewScene = lazy(() => import("./OverviewScene.tsx"));
@@ -29,7 +31,7 @@ export function Overview({ entries, base, openSingle }: {
   const [sizeMode, setSizeMode] = useState<SizeMode>("enhanced");
   const [focus, setFocus] = useState<CameraAction>({ serial: 0 });
   const [focusedBody, setFocusedBody] = useState<string>();
-  const [lightingMode, setLightingMode] = useState<LightingMode>("physical");
+  const [lightingMode, setLightingMode] = useState<LightingMode>("inspection");
   const [navHelp, setNavHelp] = useState(false);
   const [restore, setRestore] = useState(0);
   const [search, setSearch] = useState("");
@@ -38,7 +40,7 @@ export function Overview({ entries, base, openSingle }: {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [timelineOpen, setTimelineOpen] = useState(true);
+  const [timelineOpen, setTimelineOpen] = useState(false);
   const [speed, setSpeed] = useState(4);
   const [showGuides, setShowGuides] = useState(true);
   const [showTrails, setShowTrails] = useState(true);
@@ -98,13 +100,13 @@ export function Overview({ entries, base, openSingle }: {
     ?? entries.find(e => e.spkid === selected) ?? entries[0];
   const choose = (spkid: string) => { selectedRef.current = spkid; setSelected(spkid); };
   const seek = (next: number) => setAt(Math.max(0, Math.min(max, next)));
-  const focusBody = (id: string) => {
+  const focusBody = (id: string, nextFrame = frameMode) => {
     if (id === "301" && !moon) return;
     if (id !== "301" && id !== "399" && id !== "10" &&
       !epoch?.objects.some(o => o.orbit.entry.spkid === id)) return;
     choose(id);
     setFocusedBody(id);
-    setLightingMode(id === "301" || id === "399" || frameMode === "near-earth" ? "inspection" : "physical");
+    setLightingMode(id === "301" || id === "399" || nextFrame === "near-earth" ? "inspection" : "physical");
     setFocus(s => ({ target: id, serial: s.serial + 1 }));
   };
   const focusSelected = () => {
@@ -116,6 +118,7 @@ export function Overview({ entries, base, openSingle }: {
   const enterDetail = (nextMode: FrameMode = "near-earth") => {
     setFocusedBody(undefined); setLightingMode(nextMode === "near-earth" ? "inspection" : "physical");
     setFocus(s => ({ serial: s.serial }));
+    setTimelineOpen(false);
     setStage("detail"); setFrameMode(nextMode);
   };
   const enterHome = () => {
@@ -149,6 +152,9 @@ export function Overview({ entries, base, openSingle }: {
     return () => document.removeEventListener("keydown", keyboard);
   }, [immersive, isolated, focusedBody]);
 
+  const transport = frameMode === "near-earth" && focusedBody === "399" &&
+    showMoon && showLunarContext && epoch && moon && moon.contextTrack.length > 1
+    ? lunarTransportGuide(moon.contextTrack, position(epoch.objects[0].sample, "earth", "sun")) : undefined;
   const selectedItem = current?.orbit.entry;
   const date = epoch?.objects[0].sample.calendar_tdb ?? "";
   const coverage = epoch ? epoch.objects.length : 0;
@@ -162,11 +168,14 @@ export function Overview({ entries, base, openSingle }: {
           onSelect={spkid => { choose(spkid); if (stage === "home") enterDetail(); }}
           onSelectMoon={() => { choose("301"); setInspectorOpen(true); if (stage === "home") enterDetail(); }}
           onFocusBody={id => {
+            const nextFrame = stage === "home"
+              ? (id === "10" ? "heliocentric" : "near-earth") : frameMode;
             if (stage === "home") {
               setStage("detail");
-              setFrameMode(id === "10" ? "heliocentric" : "near-earth");
+              setFrameMode(nextFrame);
+              setTimelineOpen(false);
             }
-            focusBody(id);
+            focusBody(id, nextFrame);
           }}
           focus={focus} restore={restore} mode={frameMode}
           showGuides={showGuides && stage === "detail"} showTrails={showTrails}
@@ -192,7 +201,7 @@ export function Overview({ entries, base, openSingle }: {
       <div className="atlas-brand" aria-label="Orbit Explorer">
         <span className="atlas-mark" aria-hidden="true">◇</span>
         <span>ORBIT<span className="atlas-word-accent">EXPLORER</span></span>
-        <span className="atlas-version">/ 0.5</span>
+        <span className="atlas-version" title="Compact encounter revision">/ 0.5 R2</span>
       </div>
       <nav className="atlas-navigation" aria-label="Viewing mode">
         <button className={stage === "home" ? "atlas-tab active" : "atlas-tab"}
@@ -254,7 +263,7 @@ export function Overview({ entries, base, openSingle }: {
         <label className="atlas-search-wrap">
           <span className="sr-only">Filter visible asteroids</span>
           <span aria-hidden="true">⌕</span>
-          <input type="search" aria-label="Filter visible asteroids" placeholder="Search designation or SPK"
+          <input type="search" aria-label="Filter visible asteroids" placeholder="Object / SPK"
             value={search} onChange={event => setSearch(event.target.value)} />
         </label>
         <div className="atlas-object-list" role="group" aria-label="Available celestial objects">
@@ -320,7 +329,7 @@ export function Overview({ entries, base, openSingle }: {
           <button aria-pressed={showMoon} onClick={() => setShowMoon(v => !v)}>Moon {moon ? "(301)" : "(unavailable)"} <span>{showMoon ? "ON" : "OFF"}</span></button>
           <button aria-pressed={showMoonPath} onClick={() => setShowMoonPath(v => !v)}>Moon Horizons arc <span>{showMoonPath ? "ON" : "OFF"}</span></button>
           <button aria-pressed={showLunarContext} onClick={() => setShowLunarContext(v => !v)}>
-            Earth-centered lunar guide <span>{showLunarContext ? "ON" : "OFF"}</span>
+            {frameMode === "near-earth" ? "Combined lunar guide" : "Earth-centered lunar guide"} <span>{showLunarContext ? "ON" : "OFF"}</span>
           </button>
           <button aria-pressed={lunarFiltered} disabled={!moonAvailableEpochs.length}
             onClick={() => setMoonEpochsOnly(v => !v)}>
@@ -414,6 +423,11 @@ export function Overview({ entries, base, openSingle }: {
       {frameMode === "near-earth" && showGuides && <><span className="atlas-legend-ring"/> 1 / 3 / 5 LD REFERENCE RINGS</>}
       {frameMode === "heliocentric" && showMoon && showLunarContext && moon && moon.contextTrack.length > 1 &&
         <><span className="atlas-legend-ring"/> <span title="Measured geocentric samples; no extrapolated or closed orbit">MOON RELATIVE ARC {focusedBody && focusedBody !== "10" ? "×1" : "×35"} · EARTH-CENTERED GUIDE ({(Number(moon.contextTrack.at(-1)!.jd_tdb) - Number(moon.contextTrack[0].jd_tdb)).toFixed(1)} d)</span></>}
+      {transport && <>
+        <span className="atlas-transport-earth"/> EARTH DRIFT
+        <span className="atlas-transport-moon"/> COMBINED MOON
+        <span title="Illustrative Earth translation compressed; lunar relative displacement unchanged">ILLUSTRATIVE GUIDE · EARTH DRIFT ÷{transport.divisor} · LUNAR MOTION ×1</span>
+      </>}
       <span className="atlas-legend-dot"/> SYMBOLIC MARKERS
       {lightingMode === "inspection" && (frameMode === "near-earth" || focusedBody === "399" || focusedBody === "301") &&
         <span>· ILLUSTRATIVE LIGHTING</span>}
@@ -426,16 +440,19 @@ export function Overview({ entries, base, openSingle }: {
           aria-expanded={timelineOpen} onClick={() => setTimelineOpen(v => !v)}>
           {timelineOpen ? "⌄" : "⌃"}
         </button>
+        {!timelineOpen && <button className="atlas-folded-play" aria-label={playing ? "Pause" : "Play"}
+          disabled={!epoch} onClick={() => { if (at >= max) setAt(0); setPlaying(v => !v); }}>
+          {playing ? "Ⅱ" : "▸"}</button>}
         <div><span className="atlas-eyebrow">03 / TIME NAVIGATION</span>
           <strong>{date || (epoch ? "JD " + epoch.jd : "No shared epoch")}</strong>
           <small>{epoch ? "JD " + epoch.jd + " TDB" : "No shared epochs"}</small></div>
-        <span className="atlas-time-count">{epochs.length ? `${Math.min(at, max) + 1} / ${epochs.length}` : "0 / 0"} SAMPLES</span>
+        <span className="atlas-time-count">{epochs.length ? `${Math.min(at, max) + 1} / ${epochs.length}` : "0 / 0"}{timelineOpen ? " SAMPLES" : ""}</span>
       </div>
       {timelineOpen && <div className="atlas-scrub">
         <button aria-label="Previous shared epoch" disabled={!epoch || at === 0} onClick={() => seek(at - 1)}>⏮</button>
         <button className="atlas-play" aria-label={playing ? "Pause" : "Play"}
           disabled={!epoch} onClick={() => { if (at >= max) setAt(0); setPlaying(v => !v); }}>
-          {playing ? "Ⅱ" : "▶"}</button>
+          {playing ? "Ⅱ" : "▸"}</button>
         <button aria-label="Next shared epoch" disabled={!epoch || at >= max} onClick={() => seek(at + 1)}>⏭</button>
         <input aria-label="Shared TDB epoch" type="range" min={0} max={max}
           value={Math.min(at, max)} disabled={!epoch}

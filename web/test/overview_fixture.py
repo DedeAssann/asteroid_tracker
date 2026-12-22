@@ -6,6 +6,7 @@ Run in an isolated CI checkout only; this writes web/public/catalogue.json.
 from copy import deepcopy
 from hashlib import sha256
 import json
+import math
 from pathlib import Path
 
 public = Path(__file__).resolve().parents[1] / "public"
@@ -64,19 +65,31 @@ for number, shift in ((900001, 0), (900002, 15_000_000)):
         moon_source["effective_configuration"]["target"]["command"] = "301"
         moon_source["raw"]["sha256"] = "d" * 64
         lunar_samples = []
-        for sample in doc["samples"]:
+        for i, sample in enumerate(doc["samples"]):
             earth = list(map(float, sample["earth"]))
+            theta = 2 * math.pi * i / 14
+            relative = [384400 * math.cos(theta), 384400 * math.sin(theta), 0.0]
             lunar_samples.append({
                 "jd_tdb": sample["jd_tdb"],
-                "position_km": [str(earth[0] + 384400), str(earth[1]), str(earth[2])],
-                "geocentric_km": ["384400", "0", "0"],
+                "position_km": [str(x + y) for x, y in zip(earth, relative)],
+                "geocentric_km": list(map(str, relative)),
                 "earth_moon_km": "384400",
                 "asteroid_moon_km": "500000",
             })
+        # A separate, short and visibly rotating arc tests the combined-motion guide.
+        arc = deepcopy(lunar_samples[:16])
+        for row in arc:
+            row.pop("asteroid_moon_km", None)
+        earth_arc_source = deepcopy(sources["earth"])
+        moon_arc_source = deepcopy(moon_source)
+        for source in (earth_arc_source, moon_arc_source):
+            source["effective_configuration"]["time_selection"]["estimated_maximum_points"] = len(arc)
         doc["lunar"] = {
             "schema": 1,
             "source": moon_source,
             "samples": lunar_samples,
+            "independent_arc": {"earth_source": earth_arc_source,
+                                "moon_source": moon_arc_source, "samples": arc},
         }
     raw = json.dumps(doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     digest = sha256(raw).hexdigest()
@@ -100,3 +113,4 @@ raw = json.dumps({"schema": 1, "entries": entries},
 (public / "catalogue.json").write_bytes(raw)
 (public / "catalogue.sha256").write_text(sha256(raw).hexdigest())
 print("Synthetic browser fixtures only:", len(entries))
+

@@ -14,7 +14,7 @@ import { bindCanvasNavigation, MOUSE_GESTURES, TOUCH_GESTURES, activateBody } fr
 import * as THREE from "three";
 import { position, type ViewOrigin } from "./data.ts";
 import { AU_KM, LD_KM, moonPosition } from "./lunar.ts";
-import { earthTrackFromMoon, lunarRelativeGuide } from "./lunarContextGuide.ts";
+import { earthTrackFromMoon, lunarRelativeGuide, lunarTransportGuide } from "./lunarContextGuide.ts";
 import type { VerifiedMoon } from "./overviewMoon.ts";
 import type { EpochGroup, EpochObject } from "./epochResolver.ts";
 import { encounterFrame, type FrameMode } from "./overviewFraming.ts";
@@ -57,13 +57,14 @@ function bodyPosition(item: EpochObject, mode: FrameMode) {
   return position(item.sample, "asteroid", origin);
 }
 
-function CameraControl({ epoch, focus, restore, mode, stage, moon }: {
+function CameraControl({ epoch, focus, restore, mode, stage, moon, lunarGuideRadius }: {
   epoch: EpochGroup;
   focus: CameraAction;
   restore: number;
   mode: FrameMode;
   stage: "home" | "detail";
   moon?: VerifiedMoon;
+  lunarGuideRadius?: number;
 }) {
   const { camera, gl, invalidate } = useThree();
   const control = useRef<React.ComponentRef<typeof OrbitControls>>(null);
@@ -137,8 +138,14 @@ function CameraControl({ epoch, focus, restore, mode, stage, moon }: {
     if (direction.lengthSq() < 0.1) direction.set(0, 0.55, 1).normalize();
     const frame = encounterFrame(epoch.objects.map(o => bodyPosition(o, mode)),
       mode === "near-earth" ? [0, 0, 0] : position(epoch.objects[0].sample, "earth"));
+    const aspect = Math.max(gl.domElement.clientWidth / Math.max(gl.domElement.clientHeight, 1), 0.2);
+    const vfov = (camera as THREE.PerspectiveCamera).fov * Math.PI / 180;
+    const halfAngle = Math.min(vfov / 2, Math.atan(Math.tan(vfov / 2) * aspect));
+    const earthFocusDistance = lunarGuideRadius
+      ? Math.max(BODY_GEOMETRIC_RADIUS_AU.earth * 14, lunarGuideRadius / Math.sin(halfAngle) * 1.18)
+      : (mode === "heliocentric" && moon ? 0.009 : BODY_GEOMETRIC_RADIUS_AU.earth * 14);
     const distance = focus.target === "301" ? BODY_GEOMETRIC_RADIUS_AU.moon * 14
-      : focus.target === "399" ? (mode === "heliocentric" && moon ? 0.009 : BODY_GEOMETRIC_RADIUS_AU.earth * 14)
+      : focus.target === "399" ? earthFocusDistance
       : focus.target === "10" ? BODY_GEOMETRIC_RADIUS_AU.sun * 4
       : Math.min(camera.position.distanceTo(controls.target) * 0.55,
         Math.max(frame.radius * 0.42, 0.000045));
@@ -274,11 +281,14 @@ function World(props: OverviewSceneProps) {
   const longEarthTrack = earthTrackFromMoon(lunarTrack);
   const localPoints = (points: [number, number, number][]) =>
     points.map(([x, y, z]) => [x - earth[0], y - earth[1], z - earth[2]] as [number, number, number]);
+  const transport = mode === "near-earth" && focusedBody === "399" &&
+    showMoon && showLunarContext && lunarTrack.length > 1
+    ? lunarTransportGuide(lunarTrack, position(objects[0].sample, "earth", "sun")) : undefined;
   const inspectEarth = lightingMode === "inspection" && (focusedBody === "399" ||
     mode === "near-earth");
   return <>
     <CameraControl epoch={epoch} focus={props.focus}
-      restore={props.restore} mode={mode} stage={stage} moon={moon} />
+      restore={props.restore} mode={mode} stage={stage} moon={moon} lunarGuideRadius={transport?.radius} />
     <color attach="background" args={["#010207"]} />
     <Starfield />
     <ambientLight intensity={0.055} />
@@ -293,7 +303,7 @@ function World(props: OverviewSceneProps) {
       onFocus={() => props.onFocusBody("399")} />
     {showMoon && moon && <CelestialBody body="moon"
       position={moonPosition(moon.sample, origin)} mode={sizeMode} onHover={onHover}
-      inspection={lightingMode === "inspection" && focusedBody === "301"}
+      inspection={lightingMode === "inspection" && (mode === "near-earth" || focusedBody === "301")}
       onSelect={props.onSelectMoon} onFocus={() => props.onFocusBody("301")} />}
     {showMoon && showMoonPath && lunarTrack.length > 1 && <group position={earth}>
       <Line points={mode === "near-earth"
@@ -328,6 +338,13 @@ function World(props: OverviewSceneProps) {
           <meshBasicMaterial color="#b4e9ff"/>
         </mesh>}
       </group>}
+    {transport && <>
+      {/* View-only paired tracks: Earth drift compressed, Moon relative motion ×1. */}
+      <Line points={transport.earth} color="#6ebee4" lineWidth={1.6} transparent opacity={0.65}
+        depthWrite={false} raycast={() => null}/>
+      <Line points={transport.moon} color="#e2bbff" lineWidth={2.2} transparent opacity={0.95}
+        depthWrite={false} raycast={() => null}/>
+    </>}
     {showGuides && (mode === "near-earth"
       ? <group position={earth}>
           <ReferenceRing radius={LD_KM / AU_KM} opacity={0.29}/>

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AU_KM } from "../src/lunar.ts";
-import { earthTrackFromMoon, lunarRelativeGuide, LUNAR_CONTEXT_MAGNIFICATION } from "../src/lunarContextGuide.ts";
+import { earthTrackFromMoon, lunarRelativeGuide, lunarTransportGuide, LUNAR_CONTEXT_MAGNIFICATION } from "../src/lunarContextGuide.ts";
 
 const sample = (jd, x, y, z) => ({
   jd_tdb: jd,
@@ -47,4 +47,32 @@ test("extended Earth path is reconstructed from matching independently acquired 
   assert.ok(Math.abs(earth[0] - 1) < 1e-12);
   assert.ok(Math.abs(earth[1] - 2000 / AU_KM) < 1e-12);
   assert.ok(Math.abs(earth[2] + 1000 / AU_KM) < 1e-12);
+});
+
+test("combined encounter guide preserves lunar relative vectors and compresses only Earth translation", () => {
+  const sources = Array.from({ length: 5 }, (_, i) => {
+    const theta = i * Math.PI / 2;
+    const relative = [384400 * Math.cos(theta), 384400 * Math.sin(theta), 1000 * Math.sin(theta)];
+    const earth = [AU_KM - i * 12000000, i * 5000000, 0];
+    return { ...sample(String(2461387.5 + i * 7), ...relative),
+      position_km: earth.map((x, j) => String(x + relative[j])) };
+  });
+  const before = JSON.stringify(sources);
+  const guide = lunarTransportGuide(sources, [1, 0, 0]);
+  assert.ok(guide.divisor > 1);
+  assert.equal(guide.moon.length, sources.length);
+  assert.equal(guide.earth.length, sources.length);
+  for (let i = 0; i < sources.length; i++) {
+    const [x, y, z] = sources[i].geocentric_km.map(Number);
+    const expected = [x / AU_KM, z / AU_KM, -y / AU_KM];
+    for (let j = 0; j < 3; j++) {
+      assert.ok(Math.abs((guide.moon[i][j] - guide.earth[i][j]) - expected[j]) < 1e-12);
+    }
+    assert.ok(Math.hypot(...guide.earth[i]) <= 3 * 384400 / AU_KM + 1e-12);
+    assert.ok(Math.hypot(...guide.moon[i]) <= guide.radius);
+  }
+  assert.ok(Math.hypot(...guide.earth[0]) < 1e-12);
+  assert.ok(Math.abs(guide.moon[0][0] - 384400 / AU_KM) < 1e-12);
+  assert.notDeepEqual(guide.moon[0], guide.moon.at(-1)); // combined path is not a closed circle
+  assert.equal(JSON.stringify(sources), before);
 });

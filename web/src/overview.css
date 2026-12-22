@@ -642,3 +642,47 @@
   .atlas-timeline-minimized .atlas-inspector { bottom: 65px; }
   .atlas-timeline.folded { bottom: 8px; }
 }
+
+/* R2: very narrow sidebars, timeline starts as a tiny transport strip. */
+.atlas-rail:not(.folded), .atlas-inspector:not(.folded) {
+  width: clamp(158px, 13vw, 180px);
+  padding: 8px;
+}
+.atlas-rail .atlas-object-item {
+  display: grid; grid-template-columns: 7px minmax(0, 1fr) auto;
+  gap: 5px; padding: 6px 4px; min-height: 48px;
+}
+.atlas-rail .atlas-object-name { white-space: normal; overflow-wrap: anywhere; }
+.atlas-rail .atlas-object-distance { font-size: 9px; }
+.atlas-rail .atlas-object-distance small { font-size: 8px; }
+.atlas-rail-head h2 { font-size: 15px; }
+.atlas-rail h2 small { font-size: 10px; white-space: nowrap; }
+.atlas-object-controls { gap: 4px; padding-top: 8px; margin: 8px 0; }
+.atlas-object-controls button { font-size: 10px; padding: 4px; }
+.atlas-inspector-title .atlas-eyebrow { font-size: 9px; letter-spacing: .07em; }
+.atlas-inspector-heading h2 { font-size: 20px; overflow-wrap: anywhere; }
+.atlas-readout-feature strong { font-size: 19px; }
+.atlas-size-control select { min-width: 0; font-size: 10px; }
+.atlas .atlas-timeline.folded {
+  width: min(295px, calc(100vw - 20px)); padding: 4px 7px;
+  min-height: 34px; border-radius: 10px;
+}
+.atlas-folded-play { width: 24px; min-width: 24px; height: 24px; min-height: 24px;
+  border-radius: 50%; padding: 0; color: #061323; background: #9adff4; font-size: 10px; }
+.atlas-timeline.folded .atlas-time-top { gap: 5px; }
+.atlas-timeline.folded .atlas-time-top strong { font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.atlas-timeline-minimized .atlas-legend { bottom: 56px; }
+.atlas-transport-earth, .atlas-transport-moon { width: 18px; height: 2px; flex: none; }
+.atlas-transport-earth { background: #6ebee4; }
+.atlas-transport-moon { background: #e2bbff; }
+@media (max-width: 680px) {
+  .atlas-rail:not(.folded), .atlas-inspector:not(.folded) { width: min(170px, 46vw); }
+  .atlas-timeline-minimized .atlas-legend { bottom: 49px; }
+}
+.atlas-rail-head, .atlas-search-wrap, .atlas-object-controls, .atlas-rail-advanced { flex-shrink: 0; }
+.atlas-rail-head h2 { white-space: nowrap; }
+.atlas-rail-head h2 small { display: block; margin-top: 2px; }
+@media (max-width: 680px) {
+  .atlas-timeline-minimized .atlas-inspector { bottom: 115px; }
+  .atlas-rail-head h2 { font-size: 15px; }
+}

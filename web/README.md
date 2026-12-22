@@ -584,3 +584,24 @@ acquiring longer source ephemerides; no orbit is fabricated to fill gaps.
 In an Earth-centered scene, Earth's own position is naturally fixed at the
 origin; the geocentric Moon's measured path is shown instead.
 
+
+### Compact encounter revision (visible as 0.5 R2)
+
+Encounter detail opens with illustrative inspection lighting on both Earth and
+Moon. The only lighting control is in the collapsed-by-default scientific
+settings inside Object Index; no floating illumination panel is rendered.
+Time Navigation starts folded to a date/play strip; expand it for the scrubber.
+
+When Earth is focused in Encounter detail, an optional combined-motion guide
+uses the measured lunar samples and their matched Earth states. In the fixed
+snapshot frame at the current Earth position, the cyan Earth drift is compressed
+by a labelled factor D (chosen to fit within 3 LD), while the violet Moon guide
+adds the unchanged geocentric vector to that compressed Earth drift. The
+geocentric orbit and actual markers remain unchanged. The guide is illustrative,
+not an alternative ephemeris; use Orbital context for unmodified heliocentric
+trajectory samples. The camera fits the guide on focus. No orbit is closed or
+extrapolated if source coverage is incomplete.
+
+After pulling changes, stop and restart Vite. If using preview or a static
+dist deployment, run npm run build again. Hard-refresh the page and check the
+header revision 0.5 R2 instead of relying on an old build.
