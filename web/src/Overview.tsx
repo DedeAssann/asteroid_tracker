@@ -102,8 +102,9 @@ export function Overview({ entries, base, openSingle }: {
     if (id === "301" && !moon) return;
     if (id !== "301" && id !== "399" && id !== "10" &&
       !epoch?.objects.some(o => o.orbit.entry.spkid === id)) return;
+    choose(id);
     setFocusedBody(id);
-    setLightingMode(id === "301" || id === "399" ? "inspection" : "physical");
+    setLightingMode(id === "301" || id === "399" || frameMode === "near-earth" ? "inspection" : "physical");
     setFocus(s => ({ target: id, serial: s.serial + 1 }));
   };
   const focusSelected = () => {
@@ -113,16 +114,19 @@ export function Overview({ entries, base, openSingle }: {
     else if (current) focusBody(current.orbit.entry.spkid);
   };
   const enterDetail = (nextMode: FrameMode = "near-earth") => {
-    setFocusedBody(undefined); setLightingMode("physical");
+    setFocusedBody(undefined); setLightingMode(nextMode === "near-earth" ? "inspection" : "physical");
+    setFocus(s => ({ serial: s.serial }));
     setStage("detail"); setFrameMode(nextMode);
   };
   const enterHome = () => {
     setFocusedBody(undefined); setLightingMode("physical");
+    setFocus(s => ({ serial: s.serial }));
     setStage("home");
   };
   const returnOverview = () => {
     setFocusedBody(undefined);
-    setLightingMode("physical");
+    setLightingMode(frameMode === "near-earth" ? "inspection" : "physical");
+    setFocus(s => ({ serial: s.serial }));
     setIsolated(false);
     setRestore(n => n + 1);
   };
@@ -139,11 +143,11 @@ export function Overview({ entries, base, openSingle }: {
     const keyboard = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       if (immersive) setImmersive(false);
-      else if (isolated || focus.serial) returnOverview();
+      else if (isolated || focusedBody) returnOverview();
     };
     document.addEventListener("keydown", keyboard);
     return () => document.removeEventListener("keydown", keyboard);
-  }, [immersive, isolated, focus]);
+  }, [immersive, isolated, focusedBody]);
 
   const selectedItem = current?.orbit.entry;
   const date = epoch?.objects[0].sample.calendar_tdb ?? "";
@@ -151,7 +155,7 @@ export function Overview({ entries, base, openSingle }: {
   const rejected = result.rejectedEarthEpochs.length;
   const errors = (inventory?.failed.length ?? 0) + result.skipped.length + rejected;
 
-  return <main className={"atlas multi-explorer" + (immersive ? " atlas-immersive" : "")}>
+  return <main className={"atlas multi-explorer" + (immersive ? " atlas-immersive" : "") + (!timelineOpen ? " atlas-timeline-minimized" : "")}>
     <div className="universe">
       {epoch ? <Suspense fallback={<div className="notice">Preparing verified scene…</div>}>
         <OverviewScene epoch={epoch} selected={selected} isolated={isolated}
@@ -295,7 +299,7 @@ export function Overview({ entries, base, openSingle }: {
           <button disabled={!epoch} className="atlas-return" onClick={returnOverview}>↶ &nbsp; Return to overview</button>
         </div>
         <details className="atlas-rail-advanced"><summary>Display & scientific options</summary>
-        {focusedBody && (focusedBody === "301" || focusedBody === "399") &&
+        {(frameMode === "near-earth" || focusedBody === "301" || focusedBody === "399") &&
           <label className="atlas-size-control">Illumination
             <select aria-label="Celestial lighting mode" value={lightingMode}
               onChange={event => setLightingMode(event.target.value as LightingMode)}>
@@ -316,7 +320,7 @@ export function Overview({ entries, base, openSingle }: {
           <button aria-pressed={showMoon} onClick={() => setShowMoon(v => !v)}>Moon {moon ? "(301)" : "(unavailable)"} <span>{showMoon ? "ON" : "OFF"}</span></button>
           <button aria-pressed={showMoonPath} onClick={() => setShowMoonPath(v => !v)}>Moon Horizons arc <span>{showMoonPath ? "ON" : "OFF"}</span></button>
           <button aria-pressed={showLunarContext} onClick={() => setShowLunarContext(v => !v)}>
-            Magnified lunar context <span>{showLunarContext ? "ON" : "OFF"}</span>
+            Earth-centered lunar guide <span>{showLunarContext ? "ON" : "OFF"}</span>
           </button>
           <button aria-pressed={lunarFiltered} disabled={!moonAvailableEpochs.length}
             onClick={() => setMoonEpochsOnly(v => !v)}>
@@ -408,14 +412,17 @@ export function Overview({ entries, base, openSingle }: {
     {stage === "detail" && <div className="atlas-legend" aria-label="Visualization reference">
       <span className="atlas-legend-dash" /> ACTUAL HORIZONS SAMPLES
       {frameMode === "near-earth" && showGuides && <><span className="atlas-legend-ring"/> 1 / 3 / 5 LD REFERENCE RINGS</>}
-      {frameMode === "heliocentric" && showMoon && showLunarContext && moon && moon.track.length > 1 &&
-        <><span className="atlas-legend-ring"/> MOON RELATIVE ARC ×35 · VIEW GUIDE ONLY</>}
+      {frameMode === "heliocentric" && showMoon && showLunarContext && moon && moon.contextTrack.length > 1 &&
+        <><span className="atlas-legend-ring"/> <span title="Measured geocentric samples; no extrapolated or closed orbit">MOON RELATIVE ARC {focusedBody && focusedBody !== "10" ? "×1" : "×35"} · EARTH-CENTERED GUIDE ({(Number(moon.contextTrack.at(-1)!.jd_tdb) - Number(moon.contextTrack[0].jd_tdb)).toFixed(1)} d)</span></>}
       <span className="atlas-legend-dot"/> SYMBOLIC MARKERS
+      {lightingMode === "inspection" && (frameMode === "near-earth" || focusedBody === "399" || focusedBody === "301") &&
+        <span>· ILLUSTRATIVE LIGHTING</span>}
     </div>}
 
     {stage === "detail" && <footer className={"atlas-timeline" + (timelineOpen ? "" : " folded")} aria-label="Shared timeline">
       <div className="atlas-time-top">
         <button className="atlas-timeline-toggle" aria-label={timelineOpen ? "Collapse timeline" : "Expand timeline"}
+          title={timelineOpen ? "Collapse timeline" : "Expand timeline"}
           aria-expanded={timelineOpen} onClick={() => setTimelineOpen(v => !v)}>
           {timelineOpen ? "⌄" : "⌃"}
         </button>
@@ -456,3 +463,4 @@ export function Overview({ entries, base, openSingle }: {
       : "PHYSICAL RADII · VERIFIED DISTANCES PRESERVED"} · SURFACE ORIENTATION ILLUSTRATIVE · TDB</div>
   </main>;
 }
+

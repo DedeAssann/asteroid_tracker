@@ -495,7 +495,7 @@
 
 /* Navigation is canvas-only; normal page controls remain scrollable. */
 .atlas canvas { touch-action: none; }
-.atlas-navigation-help, .atlas-lighting-control {
+.atlas-navigation-help {
   position: absolute; z-index: 19; right: 24px;
   max-width: 260px; border: 1px solid #9cb7dc54;
   border-radius: 12px; background: #070f23ed;
@@ -508,17 +508,8 @@
 .atlas-navigation-help p { margin: 8px 0; }
 .atlas-navigation-help button { border: 1px solid #8cc9eb55; border-radius: 999px;
   padding: 5px 12px; font-size: 11px; }
-.atlas-lighting-control { top: 87px; bottom: auto; right: auto; left: 50%;
-  transform: translateX(-50%); padding: 8px 11px; max-width: 290px; }
-.atlas-lighting-control label { display: grid; gap: 7px; color: #90b2c9;
-  font: 10px Consolas, monospace; }
-.atlas-lighting-control select { background: #0c1930; color: #e3f2ff;
-  border: 1px solid #9cb7dc44; border-radius: 8px; padding: 7px; font-size: 11px; }
 @media (max-width: 680px) {
   .atlas-navigation-help { top: 98px; max-width: 210px; }
-  .atlas-lighting-control { top: 99px; bottom: auto; right: 10px; left: auto;
-    transform: none; max-width: 200px; padding: 7px 9px; }
-  .atlas-lighting-control select { max-width: 192px; font-size: 10px; }
 }
 
 /* Object discovery is the primary purpose of the expanded rail.
@@ -610,4 +601,44 @@
   .atlas .atlas-timeline { width: calc(100vw - 20px); min-width: 0; bottom: 8px; }
   .atlas .atlas-timeline.folded { width: min(290px, calc(100vw - 20px)); left: 50%; transform: translateX(-50%); right: auto; }
   .atlas-legend { bottom: 132px; }
+}
+
+
+/* Slim viewport chrome. Keep tall lists, not wide panels. */
+.atlas-rail:not(.folded), .atlas-inspector:not(.folded) {
+  width: clamp(185px, 16vw, 218px);
+  padding: 10px;
+}
+.atlas-object-item { min-height: 53px; padding: 7px 6px; gap: 6px; }
+.atlas-object-distance { font-size: 10px; }
+.atlas-object-name { font-size: 12px; }
+.atlas-object-name small { font-size: 9px; }
+.atlas-search-wrap { margin-top: 10px; padding: 0 6px; }
+.atlas-inspector-heading h2 { font-size: 23px; }
+.atlas-readout-feature strong { font-size: 22px; overflow-wrap: anywhere; }
+.atlas-data-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.atlas-data-grid strong { font-size: 13px; }
+.atlas .atlas-timeline {
+  width: min(440px, calc(100vw - 460px)); min-width: 260px;
+  padding: 7px 10px 6px; bottom: 17px;
+}
+.atlas-time-top .atlas-eyebrow { font-size: 9px; letter-spacing: .08em; }
+.atlas-time-foot { font-size: 7.5px; gap: 7px; }
+.atlas-time-foot span:last-child { text-align: right; }
+.atlas-scrub { gap: 6px; margin: 4px 0; }
+.atlas-scrub .atlas-play { width: 28px; height: 28px; min-height: 28px; }
+.atlas .atlas-timeline.folded { width: min(305px, calc(100vw - 20px)); min-width: 0; }
+.atlas-timeline.folded .atlas-eyebrow { display: none; }
+.atlas-legend { bottom: 119px; width: min(95vw, 650px); gap: 6px; white-space: normal; text-align: center; }
+.atlas-timeline-minimized .atlas-legend { bottom: 60px; }
+@media (max-width: 970px) and (min-width: 681px) {
+  .atlas-rail:not(.folded), .atlas-inspector:not(.folded) { width: clamp(152px, 22vw, 205px); }
+  .atlas .atlas-timeline:not(.folded) { width: min(430px, 48vw); min-width: 0; }
+}
+@media (max-width: 680px) {
+  .atlas-rail:not(.folded) { top: 100px; width: min(205px, 55vw); }
+  .atlas-inspector:not(.folded) { width: min(185px, 49vw); bottom: 135px; }
+  .atlas .atlas-timeline:not(.folded) { width: auto; min-width: 0; bottom: 8px; }
+  .atlas-timeline-minimized .atlas-inspector { bottom: 65px; }
+  .atlas-timeline.folded { bottom: 8px; }
 }

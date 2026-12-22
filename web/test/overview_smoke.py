@@ -170,8 +170,8 @@ def run(browser, touch):
     )
     phase[0] = "orbital context toggle"
     page.get_by_role("button", name="Orbital context").click()
-    expect(nav.get_by_role("button", name="Magnified lunar context")).to_have_attribute("aria-pressed", "true")
-    expect(page.get_by_label("Visualization reference")).to_contain_text("MOON RELATIVE ARC")
+    expect(nav.get_by_role("button", name="Earth-centered lunar guide")).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_label("Visualization reference")).to_contain_text("MOON RELATIVE ARC ×35")
     capture(page, "orbital-context", touch)
     expect(page.get_by_role("button", name="Orbital context")).to_have_attribute(
         "aria-pressed", "true"
@@ -181,13 +181,12 @@ def run(browser, touch):
     expect(page.get_by_role("button", name="Encounter detail")).to_have_attribute(
         "aria-pressed", "true"
     )
-    timeline = page.get_by_label("Shared timeline")
-    expect(timeline.get_by_role("button", name="Collapse timeline")).to_be_visible()
-    timeline.get_by_role("button", name="Collapse timeline").click()
-    expect(timeline.get_by_role("button", name="Expand timeline")).to_be_visible()
+    # Timeline folding is independent of the selected epoch and other panels.
+    page.get_by_role("button", name="Collapse timeline").click()
     expect(page.get_by_label("Shared TDB epoch")).to_have_count(0)
+    expect(page.get_by_role("button", name="Expand timeline")).to_have_attribute("aria-expanded", "false")
     capture(page, "timeline-collapsed", touch)
-    timeline.get_by_role("button", name="Expand timeline").click()
+    page.get_by_role("button", name="Expand timeline").click()
     epoch = page.get_by_label("Shared TDB epoch")
     epoch.fill("5")
     expect(epoch).to_have_value("5")
@@ -197,7 +196,7 @@ def run(browser, touch):
     expect(nav.get_by_role("button", name="Show all")).to_have_attribute("aria-pressed", "true")
     nav.get_by_role("button", name="Focus").click()
     nav.get_by_role("button", name="Return to overview").click()
-    expect(page.get_by_label("Celestial lighting mode")).to_have_count(0)
+    expect(nav.get_by_label("Celestial lighting mode")).to_have_value("inspection")
     expect(nav.get_by_role("button", name="Isolate")).to_have_attribute("aria-pressed", "false")
     phase[0] = "switching to single-object inspector"
     page.get_by_role("button", name="Single-object inspector").click()
@@ -228,3 +227,4 @@ with sync_playwright() as pw:
     assert not errors, errors
     fallback.close()
     browser.close()
+

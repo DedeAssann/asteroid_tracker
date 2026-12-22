@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AU_KM } from "../src/lunar.ts";
-import { lunarRelativeGuide, LUNAR_CONTEXT_MAGNIFICATION } from "../src/lunarContextGuide.ts";
+import { earthTrackFromMoon, lunarRelativeGuide, LUNAR_CONTEXT_MAGNIFICATION } from "../src/lunarContextGuide.ts";
 
 const sample = (jd, x, y, z) => ({
   jd_tdb: jd,
@@ -28,4 +28,23 @@ test("lunar heliocentric context shows verified geocentric revolutions without c
   assert.ok(Math.abs(pts[3][2] - (earth[2] + radius)) < 1e-12);
   assert.equal(JSON.stringify(sources), before);
   assert.throws(() => lunarRelativeGuide(sources, earth, 0));
+});
+
+
+test("local lunar guide uses physical relative coordinates and never manufactures a closed orbit", () => {
+  const sources = [sample("2461387.5", 384400, 0, 0),
+    sample("2461394.5", 0, 384400, 900)];
+  const points = lunarRelativeGuide(sources, [0, 0, 0], 1);
+  assert.equal(points.length, 2);
+  assert.ok(Math.abs(points[0][0] - 384400 / AU_KM) < 1e-12);
+  assert.ok(Math.abs(points[1][1] - 900 / AU_KM) < 1e-12);
+  assert.notDeepEqual(points[0], points[1]);
+});
+test("extended Earth path is reconstructed from matching independently acquired states", () => {
+  const row = {...sample("2461387.5", 384400, 100, -500),
+    position_km: ["149982270.7", "1100", "1500"]};
+  const [earth] = earthTrackFromMoon([row]);
+  assert.ok(Math.abs(earth[0] - 1) < 1e-12);
+  assert.ok(Math.abs(earth[1] - 2000 / AU_KM) < 1e-12);
+  assert.ok(Math.abs(earth[2] + 1000 / AU_KM) < 1e-12);
 });

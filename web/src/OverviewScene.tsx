@@ -14,7 +14,7 @@ import { bindCanvasNavigation, MOUSE_GESTURES, TOUCH_GESTURES, activateBody } fr
 import * as THREE from "three";
 import { position, type ViewOrigin } from "./data.ts";
 import { AU_KM, LD_KM, moonPosition } from "./lunar.ts";
-import { lunarRelativeGuide } from "./lunarContextGuide.ts";
+import { earthTrackFromMoon, lunarRelativeGuide } from "./lunarContextGuide.ts";
 import type { VerifiedMoon } from "./overviewMoon.ts";
 import type { EpochGroup, EpochObject } from "./epochResolver.ts";
 import { encounterFrame, type FrameMode } from "./overviewFraming.ts";
@@ -138,7 +138,7 @@ function CameraControl({ epoch, focus, restore, mode, stage, moon }: {
     const frame = encounterFrame(epoch.objects.map(o => bodyPosition(o, mode)),
       mode === "near-earth" ? [0, 0, 0] : position(epoch.objects[0].sample, "earth"));
     const distance = focus.target === "301" ? BODY_GEOMETRIC_RADIUS_AU.moon * 14
-      : focus.target === "399" ? BODY_GEOMETRIC_RADIUS_AU.earth * 14
+      : focus.target === "399" ? (mode === "heliocentric" && moon ? 0.009 : BODY_GEOMETRIC_RADIUS_AU.earth * 14)
       : focus.target === "10" ? BODY_GEOMETRIC_RADIUS_AU.sun * 4
       : Math.min(camera.position.distanceTo(controls.target) * 0.55,
         Math.max(frame.radius * 0.42, 0.000045));
@@ -267,6 +267,15 @@ function World(props: OverviewSceneProps) {
   // A directional light needs a distinct Earth target in heliocentric mode;
   // pointing Sun at the origin would give a zero-length lighting direction.
   const solarTarget = useMemo(() => new THREE.Object3D(), []);
+  const lunarTrack = moon?.contextTrack ?? [];
+  const localLunarContext = !!focusedBody && focusedBody !== "10";
+  const lunarMagnification = localLunarContext ? 1 : undefined;
+  const earthTrack = objects[0].orbit.data.samples.map(sample => position(sample, "earth", "sun"));
+  const longEarthTrack = earthTrackFromMoon(lunarTrack);
+  const localPoints = (points: [number, number, number][]) =>
+    points.map(([x, y, z]) => [x - earth[0], y - earth[1], z - earth[2]] as [number, number, number]);
+  const inspectEarth = lightingMode === "inspection" && (focusedBody === "399" ||
+    mode === "near-earth");
   return <>
     <CameraControl epoch={epoch} focus={props.focus}
       restore={props.restore} mode={mode} stage={stage} moon={moon} />
@@ -280,31 +289,44 @@ function World(props: OverviewSceneProps) {
     {mode === "heliocentric" && <CelestialBody body="sun" position={[0, 0, 0]}
       mode={sizeMode} onHover={onHover} onFocus={() => props.onFocusBody("10")} />}
     <CelestialBody body="earth" position={earth} mode={sizeMode} onHover={onHover}
-      inspection={lightingMode === "inspection" && focusedBody === "399"}
+      inspection={inspectEarth}
       onFocus={() => props.onFocusBody("399")} />
     {showMoon && moon && <CelestialBody body="moon"
       position={moonPosition(moon.sample, origin)} mode={sizeMode} onHover={onHover}
       inspection={lightingMode === "inspection" && focusedBody === "301"}
       onSelect={props.onSelectMoon} onFocus={() => props.onFocusBody("301")} />}
-    {showMoon && showMoonPath && moon && moon.track.length > 1 && <Line
-      points={moon.track.map(sample => moonPosition(sample, origin))}
-      color="#c6d9ee" lineWidth={1.5} transparent opacity={0.76}
-      depthWrite={false} raycast={() => null}/>}
-    {showTrails && mode === "heliocentric" &&
-      objects[0].orbit.data.samples.length > 1 && <Line
-        points={objects[0].orbit.data.samples.map(sample => position(sample, "earth", "sun"))}
-        color="#6ebee4" lineWidth={1.8} transparent opacity={0.72}
+    {showMoon && showMoonPath && lunarTrack.length > 1 && <group position={earth}>
+      <Line points={mode === "near-earth"
+        ? lunarTrack.map(sample => moonPosition(sample, "earth"))
+        : localPoints(lunarTrack.map(sample => moonPosition(sample, "sun")))}
+        color="#c6d9ee" lineWidth={1.5} transparent
+        opacity={mode === "near-earth" ? 0.8 : 0.28}
+        depthWrite={false} raycast={() => null}/>
+    </group>}
+    {showMoon && showMoonPath && moon && moon.track !== lunarTrack && moon.track.length > 1 &&
+      <group position={earth}><Line points={mode === "near-earth"
+        ? moon.track.map(sample => moonPosition(sample, "earth"))
+        : localPoints(moon.track.map(sample => moonPosition(sample, "sun")))}
+        color="#c6d9ee" lineWidth={1.5} transparent opacity={0.65}
+        depthWrite={false} raycast={() => null}/></group>}
+    {showTrails && mode === "heliocentric" && <group position={earth}>
+      {longEarthTrack.length > 1 && <Line points={localPoints(longEarthTrack)}
+        color="#6ebee4" lineWidth={1.8} transparent opacity={0.65}
         depthWrite={false} raycast={() => null}/>}
+      {earthTrack.length > 1 && <Line points={localPoints(earthTrack)}
+        color="#6ebee4" lineWidth={2.2} transparent opacity={0.92}
+        depthWrite={false} raycast={() => null}/>}
+    </group>}
     {showMoon && showLunarContext && mode === "heliocentric" && moon &&
-      moon.track.length > 1 && <group>
-        <Line points={lunarRelativeGuide(moon.track, earth)}
-          color="#a6e2fc" lineWidth={1.7} transparent opacity={0.78}
+      lunarTrack.length > 1 && <group position={earth}>
+        <Line points={lunarRelativeGuide(lunarTrack, [0, 0, 0], lunarMagnification)}
+          color="#a6e2fc" lineWidth={2} transparent opacity={0.88}
           depthWrite={false} raycast={() => null}/>
-        {/* Auxiliary view marker is not a physical Moon position. */}
-        <mesh position={lunarRelativeGuide([moon.sample], earth)[0]} raycast={() => null}>
+        {/* Magnified guide marker is a visual aid only; the true Moon is unchanged. */}
+        {!localLunarContext && <mesh position={lunarRelativeGuide([moon.sample], [0, 0, 0])[0]} raycast={() => null}>
           <sphereGeometry args={[0.0045, 12, 12]}/>
           <meshBasicMaterial color="#b4e9ff"/>
-        </mesh>
+        </mesh>}
       </group>}
     {showGuides && (mode === "near-earth"
       ? <group position={earth}>
@@ -342,3 +364,4 @@ export default function OverviewScene(props: OverviewSceneProps) {
     <World {...props}/>
   </Canvas>;
 }
+

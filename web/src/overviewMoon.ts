@@ -10,6 +10,8 @@ export type VerifiedMoon = {
   sample: MoonSample;
   designation: string;
   track: MoonSample[];
+  /** Long independently acquired arc for display, not for timeline resolution. */
+  contextTrack: MoonSample[];
 };
 export type MoonIndex = {
   epochs: Map<string, VerifiedMoon>;
@@ -31,6 +33,8 @@ export function resolveMoonIndex(orbits: VerifiedOrbit[]): MoonIndex {
     const lunar = orbit.data.lunar;
     if (!lunar) continue; // no Moon data, no drawn Moon
     sourceCount++;
+    const independent = lunar.independent_arc?.samples;
+    const contextTrack = independent && independent.length > 1 ? independent : lunar.samples;
     function add(samples: MoonSample[], source: VerifiedMoon["source"]) {
       for (const sample of samples) {
         const epoch = canonicalJD(sample.jd_tdb);
@@ -39,6 +43,7 @@ export function resolveMoonIndex(orbits: VerifiedOrbit[]): MoonIndex {
           sample, source,
           designation: orbit.data.designation,
           track: samples,
+          contextTrack: contextTrack.length > 1 ? contextTrack : samples,
         });
         candidates.set(epoch, row);
       }
@@ -56,13 +61,13 @@ export function resolveMoonIndex(orbits: VerifiedOrbit[]): MoonIndex {
     }
     entries.sort((a, b) => Number(a.source === "independent") -
       Number(b.source === "independent") || a.designation.localeCompare(b.designation));
-    // Use the synchronized sample for the point if available, but retain the
-    // longest VERIFIED independent arc for a meaningful lunar revolution.
-    // Its data never replaces the synchronized point or modifies positions.
-    const longest = [...entries].sort((a, b) =>
-      b.track.length - a.track.length ||
-      Number(b.source === "independent") - Number(a.source === "independent"))[0];
-    epochs.set(jd, { ...entries[0], track: longest.track });
+    // Keep the exact preferred sample and its own trace, but allow a longer
+    // verified context arc from any compatible candidate at this epoch.
+    const longest = [...entries].sort((a, b) => {
+      const span = (track: MoonSample[]) => Number(track.at(-1)?.jd_tdb) - Number(track[0]?.jd_tdb);
+      return span(b.contextTrack) - span(a.contextTrack) || b.contextTrack.length - a.contextTrack.length;
+    })[0];
+    epochs.set(jd, { ...entries[0], contextTrack: longest.contextTrack });
   }
   return { epochs, conflicts, sourceCount };
 }
@@ -76,3 +81,4 @@ export function moonCoveredEpochs<T extends { jd: string }>(
 ): T[] {
   return epochs.filter(epoch => moon.epochs.has(epoch.jd));
 }
+

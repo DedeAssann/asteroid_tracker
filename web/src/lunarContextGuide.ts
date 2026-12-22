@@ -26,3 +26,15 @@ export function lunarRelativeGuide(
     ];
   });
 }
+
+
+/** Earth heliocentric states from the same verified Moon/Earth acquisition:
+ * r_E = r_M - r_M/E. No fitted or extrapolated orbit.
+ */
+export function earthTrackFromMoon(samples: readonly MoonSample[]): [number, number, number][] {
+  return samples.map(sample => {
+    const helio = moonPosition(sample, "sun");
+    const relative = moonPosition(sample, "earth");
+    return [helio[0] - relative[0], helio[1] - relative[1], helio[2] - relative[2]];
+  });
+}
