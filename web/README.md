@@ -342,3 +342,266 @@ copy the catalogue and datasets from that directory's
 `test_lunar_export_offline_and_0/public` to web/public, and start Vite preview.
 Run `python test/lunar_smoke.py` from web with Playwright available. Keep these
 synthetic fixtures out of any real catalogue.
+
+## v0.5 — Verified Multi-Object Overview (draft)
+
+When a verified catalogue has at least two entries, Orbit Explorer opens in
+**Overview** mode. Independently exported Horizons datasets are loaded with
+SHA-256 and schema validation, bounded to three parallel requests and the first
+24 manifest entries. The UI explicitly reports excluded or failed entries.
+
+The browser computes a set of **exactly shared sample JD TDB epochs** from the
+original decimal text, not from rounded floating-point timestamps. An epoch is
+eligible only if at least two different SPK IDs have verified samples at that
+instant and Earth reference state components agree exactly after decimal
+normalization. Incompatible reference configurations are excluded. If no such
+epoch exists, the overview displays an explicit unavailable state: it never
+fills gaps by interpolation, synthetic orbital propagation, or reused positions
+from a different time.
+
+Use the shared time slider to inspect every eligible epoch. Click or tap an
+asteroid marker or choose one in the left list to select it; hover temporarily
+enlarges its **symbolic, non-physical-size marker**. **Isolate** hides other
+asteroids, **Focus** changes camera target, and **Return to overview** restores
+the previously saved camera position and reveals every eligible object.
+**Single-object inspector** opens the complete existing v0.4.5 viewer and its
+lunar functionality. That viewer has a **Multi-object overview** return action.
+Only data from the currently shared epoch contributes to the marker positions.
+Displayed orbit tracks are sampled polylines from the originating verified
+dataset (each may span a different time range); they are not computed orbits.
+
+### Constraints and extensions
+
+- Data import is limited to 24 catalogue entries in this initial milestone.
+- Whole-asteroid-population discovery, major-planet acquisition, belt graphics,
+  interpolation, and propagators are deliberately outside the milestone.
+- Exact Earth states can differ between independently acquired JPL solutions;
+  the affected epochs are excluded instead of silently choosing a reference.
+- Individual time coverage is never extended. Lack of a common epoch is not
+  solved by adjusting the visualization.
+- Run Node 24, `npm test`, `npm run build` and the Python regression suite
+  before approving the draft PR. Live JPL acquisitions are not required for
+  deterministic tests; use verified local archives for scientific acceptance.
+
+### v0.5 — overview camera framing
+
+The initial multi-object scene uses **Near-Earth detail** framing. This makes
+the common short Earth-approach dataset easier to inspect; a heliocentric
+overview of objects within roughly 0.01 au of Earth would otherwise project
+them onto almost the same pixels. The **Heliocentric context** selector shows
+the Sun and the true sampled geometry at solar-system scale. Changing
+viewing scale changes the displayed origin and camera framing only.
+No celestial-body or asteroid position is altered to separate overlapping
+objects.
+
+Asteroid glyphs use a fixed approximate pixel radius and grow temporarily on
+hover. Their sizes never represent asteroid diameters. Hover tooltips use fixed
+CSS pixel sizes, independent of camera distance. Scene trajectories are
+sampled chords, not numerical orbital propagation. For scientific measurements
+use the unrounded decimal strings and the per-object inspector. If two objects
+project to the same point even in Near-Earth detail, the catalogue list remains
+the unambiguous selection mechanism.
+
+### v0.5 orbital atlas visual refresh
+
+The multi-object interface uses an original, sharp-lined orbital-atlas visual
+identity: thin typography, dark translucent controls, a compact object rail,
+a readout-focused telemetry inspector, and a shared timeline. It does not
+reuse third-party branding, artwork, proprietary UI assets, or font files.
+
+**Encounter detail** starts at a near-Earth camera framing because the available
+verified datasets describe short NEO encounter windows. **Orbital context**
+shows the Sun and the real sampled positions in a heliocentric display, but
+does *not* falsely complete those two-day paths into full orbits. Full orbital
+curves and the main asteroid belt require distinct scientifically documented
+datasets and are not represented by these trajectories.
+
+A dashed **1 AU** circle in heliocentric context and **1, 3 and 5 LD** circles
+in encounter detail are explicitly reference-distance guides; they do not
+represent measured planetary orbits, asteroid solutions, impact regions, or
+uncertainty bounds. The user can disable them independently of the actual
+Horizons sampled trajectory segments. Earth, Sun and asteroid markers are
+visually enlarged and labelled as such; they never change the underlying
+position vectors. Hover tooltips are pixel-sized HTML, not 3D-world text.
+
+Camera focus and return use animated position/target transitions while
+preserving the user's prior overview view. Text-based asteroid selection,
+keyboard-operated controls and touch selection remain available. Timeline
+dates are displayed as **TDB** from the original Horizons sample calendar
+strings; they are not silently converted to UTC.
+
+### v0.5 — two-stage interface and default Moon
+
+**Home** is a quiet, immersive scene: one visual introduction and explicit
+actions for **Explore Earth encounters** or **Explore orbital context**.
+The detailed scientific menus and timeline are available only in the exploration
+stage. Object index and inspector panels start folded in exploration mode
+and can be expanded independently.
+
+**Encounter detail** uses an Earth-centered viewpoint with 1, 3 and 5 LD
+distance guides enabled initially, plus all visible verified close-approach
+asteroid samples. **Orbital context** uses a Sun-centered view with a 1 AU
+reference guide. The same dataset, physical positions, and exact TDB epoch
+are used in both modes.
+
+The Earth globe uses a locally bundled geographic texture with real continents;
+its surface appearance and fixed orientation are **illustrative, not a
+time-accurate Earth rotation model**. Visible Earth, Moon and asteroid
+glyph sizes are enlarged to remain legible on screen.
+
+Moon (301) and its Horizons path default to on, **only when a verified Moon
+ephemeris matches the displayed shared TDB epoch**. The multi-object loader
+can reuse a validated independent Earth/Moon arc from another selected Horizons
+export when its JD epochs coincide. Moon source conflicts reject the affected
+epoch instead of silently choosing a position. Without validated lunar data,
+the UI reports Moon unavailable and never constructs a synthetic orbit.
+
+The Moon's independent arc is a sequence of Horizons samples; lines only
+connect those samples. A 1 LD reference ring remains a schematic distance
+guide and must not be presented as the Moon's true orbit.
+
+### Default lunar timeline without fabricated positions
+
+Some real datasets include a 30-day independent Moon arc sampled every six
+hours, while the asteroid encounter series is sampled every ten minutes.
+It would be scientifically misleading to render the Moon at the intervening
+asteroid timestamps without first acquiring additional verified Horizons
+states or explicitly implementing an interpolation model.
+
+When verified Moon/asteroid overlap is available, **Moon-verified epochs**
+is enabled by default and the time slider includes only exact shared
+sampling instants. This keeps the Moon visible throughout playback while
+preserving physical integrity. The number of retained epochs is shown
+in the object menu, and the user may turn the filter off to examine all
+asteroid sample epochs. When there is no verified lunar overlap, the slider
+falls back to the full shared-asteroid timeline and Moon remains unavailable.
+The Moon and asteroid traces may connect more samples than the currently
+selected timeline contains; they remain original Horizons sampled paths,
+not trajectories propagated between displayed instants.
+
+### Celestial Visual Realism (PR #14, draft)
+
+The multi-object and single-object scenes now share locally bundled Earth
+daylight/normal maps, a matte 2K Moon map and an attributed 2K Sun surface, with a deterministic
+procedural Sun fallback.
+Earth and Moon use non-emissive materials and restrained ambient/directional
+lighting, without the previous additive halo sprites. A consistent
+ACESFilmic/sRGB rendering setup is used for both scenes. The Sun remains the
+only luminous rendered celestial body; the Earth and Moon reflect the solar
+direction at their *verified* positions. The starfield is a denser fixed-seed
+decorative background with no claimed celestial precision.
+
+The compact **Body scale** selector offers **Enhanced visibility** (default)
+and **Physical scale**. Physical mode converts the documented physical radii
+(695700/6371/1737.4 km) directly to the same au scale as Horizons position
+vectors. Enhanced mode uses independent screen-space glyph radii with the
+Sun visibly larger than Earth and Moon at comparable camera depths. A
+nonphysical-size disclosure remains visible. Asteroid symbols remain
+nonphysical in either mode, because physical diameters may be unknown.
+
+Texture details, sources, licensing and limitations are in
+`web/public/textures/README.md`. These maps are static and not orientated by
+an Earth-body rotation or lunar libration model.
+
+The dedicated CI workflow captures desktop and mobile **synthetic fixture**
+screenshots in an Actions artifact for visual review. Automated tests verify
+data/asset loading, compilation, physical-size policy, scientific pipeline,
+and browser interaction but **do not substitute for visual review of actual
+planetary surfaces** in the real renderer and on users' hardware.
+
+### v0.5 camera navigation and inspection lighting (PR #14 draft)
+
+The multi-object and single-object canvases use explicit OrbitControls mappings
+(only over WebGL, never over the surrounding UI):
+
+| Input | Action |
+| --- | --- |
+| Left mouse drag / single-finger drag | Rotate/orbit around camera target |
+| Right mouse drag / two-finger translation | Pan target and camera |
+| Wheel / two-finger pinch | Dolly/zoom |
+| Double-click / double-tap same body | Focus (if verified and selectable) |
+| Reset view | Fit the original view, preserving the scientific scene |
+
+Camera state is not reset when a mouse button changes, a body is selected,
+an epoch is scrubbed, a panel is expanded or the visual body-size mode changes.
+An explicit mode switch may deliberately reframe the camera. The last overview
+camera is saved before focus and can be restored. The runtime exposes read-only
+`data-camera-position` and `data-camera-target` attributes on the WebGL canvas
+to support real browser-gesture tests (visual-only; not scientific inputs).
+
+**Physical sunlight** is the default in global scenes and remains unchanged
+from the actual Sun-relative direction. **Inspection lighting** is enabled
+*only when explicitly focusing on Earth or Moon*. It adds a narrow, camera-facing
+local fill spot light whose intensity fades smoothly. It visually reduces the
+terminator on the focused globe; it **does not** represent the true illumination
+or change any position, radius, orbit, TDB epoch or sampled value. The mode
+can be switched back to Physical sunlight while focused. Returning to a global
+view restores Physical sunlight automatically. The Sun's own emission is
+not affected. Selecting an object in a catalogue never enables inspection
+lighting by itself.
+
+Interaction controls remain keyboard-accessible and an optional compact
+gesture cheat sheet is available. The application preserves the existing
+orbital-source/texture/photometric caveats. Double-tap detection ignores
+cross-body presses, drags over 7 CSS pixels, multi-touch gestures and
+right-button presses.
+
+Browser smoke tests exercise real Chromium left-drag, right-drag and wheel
+gestures by comparing read-only camera state and capture test-asset
+screenshots. Mobile gesture behavior should also be checked on a physical
+touchscreen, because synthetic browser touch events do not perfectly model
+all trackpads or mobile input devices.
+
+### v0.5: compact workspace, lunar context and focused illumination
+
+The orbital atlas displays a narrower object index and telemetry inspector.
+Additional scientific settings are behind **Display & scientific options**.
+The illumination selector has moved there; it no longer floats above the scene.
+The shorter **Time Navigation** bar can be folded to a single epoch/date strip
+and re-expanded without resetting playback position.
+
+**Illumination:** The multi-object viewer uses the usual Sun-relative shaded
+material except in Encounter detail (where Earth inspection lighting is the default),
+or when Earth or Moon is explicitly focused with illustrative inspection lighting selected. In that case the inspected body or Encounter Earth switches
+to a non-shadowed, texture-preserving surface shader (rather than relying on
+a tiny spot lamp that could be located inside an enhanced-size globe). The Sun and asteroid markers retain their normal materials. Re-select
+**Physical sunlight** in the expanded object settings to restore the
+solar terminator. This is purely a visual mode, never a measurement.
+
+**Solar frame lunar geometry:** In heliocentric coordinates, genuine Moon and
+Earth positions naturally lie nearly on the same Sun-centered orbital path,
+since lunar motion is small compared with Earth's ~1 au displacement. A
+second optional **Earth-centered lunar guide** path now plots the *measured*
+Earth-relative Moon vectors near Earth, enlarged **35× in the global view** and shown at **1× when focusing near Earth**.
+Its optional duplicate marker is an illustrative view guide, **not an
+additional physical Moon**. The original Sun-centered lunar positions are
+always retained unchanged; the auxiliary arc is labelled in the scene legend
+and may be hidden. The guide never fills in gaps or closes an incomplete arc.
+
+The **Earth heliocentric path** is drawn from synchronized Earth Horizons samples and, when available, extended with Earth positions reconstructed by subtracting the matched Earth-relative Moon vector from its heliocentric vector. Both arcs remain visible in Earth focus. These usually cover the asteroid encounter window, not a full
+annual orbit. A full Earth orbit or longer lunar revolution display requires
+acquiring longer source ephemerides; no orbit is fabricated to fill gaps.
+In an Earth-centered scene, Earth's own position is naturally fixed at the
+origin; the geocentric Moon's measured path is shown instead.
+
+
+### Compact encounter revision (visible as 0.5 R2)
+
+Encounter detail opens with illustrative inspection lighting on both Earth and
+Moon. The only lighting control is in the collapsed-by-default scientific
+settings inside Object Index; no floating illumination panel is rendered.
+Time Navigation starts folded to a date/play strip; expand it for the scrubber.
+
+When Earth is focused in Encounter detail, an optional combined-motion guide
+uses the measured lunar samples and their matched Earth states. In the fixed
+snapshot frame at the current Earth position, the cyan Earth drift is compressed
+by a labelled factor D (chosen to fit within 3 LD), while the violet Moon guide
+adds the unchanged geocentric vector to that compressed Earth drift. The
+geocentric orbit and actual markers remain unchanged. The guide is illustrative,
+not an alternative ephemeris; use Orbital context for unmodified heliocentric
+trajectory samples. The camera fits the guide on focus. No orbit is closed or
+extrapolated if source coverage is incomplete.
+
+After pulling changes, stop and restart Vite. If using preview or a static
+dist deployment, run npm run build again. Hard-refresh the page and check the
+header revision 0.5 R2 instead of relying on an old build.

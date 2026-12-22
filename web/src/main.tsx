@@ -20,8 +20,10 @@ import {
 } from "./data";
 import { catalogue, loadEntry, search, type Entry } from "./catalogue";
 import { Analysis } from "./Analysis";
+import { Overview } from "./Overview";
 import type { SizeMode } from "./bodySizing";
 import type { Focus } from "./Scene";
+import type { LightingMode } from "./InspectionLighting.tsx";
 import "./style.css";
 
 declare const __FILE__: string, __SHA__: string;
@@ -134,7 +136,8 @@ function Explorer({
   entries,
   active,
   choose,
-}: CatalogueProps & { d: Dataset }) {
+  onOverview,
+}: CatalogueProps & { d: Dataset; onOverview?: () => void }) {
   const last = d.samples.length - 1,
     demo = d.kind === "synthetic";
   const [i, setI] = useState(Math.floor(last / 2)),
@@ -146,6 +149,8 @@ function Explorer({
     [timelineOpen, showTimeline] = useState(true),
     [immersive, setImmersive] = useState(false);
   const [sizeMode, setSizeMode] = useState<SizeMode>("enhanced");
+  const [lightingMode, setLightingMode] = useState<LightingMode>("physical");
+  const [navHelp, setNavHelp] = useState(false);
   const [origin, setOrigin] = useState<ViewOrigin>("sun");
   const [analysis, setAnalysis] = useState(false);
   const [display, setDisplay] = useState<SceneDisplay>({
@@ -177,6 +182,10 @@ function Explorer({
   const moon = d.lunar?.samples[i];
   const independent = d.lunar?.independent_arc;
   const s = d.samples[i];
+  const requestFocus = (body: Body | "reset" | "near-earth") => {
+    setFocus({ body });
+    setLightingMode(body === "earth" || body === "moon" ? "inspection" : "physical");
+  };
   const seek = (x: number) => {
     play(false);
     setI(step(x, 0, last));
@@ -227,6 +236,8 @@ function Explorer({
                 origin={origin}
                 display={display}
                 sizeMode={sizeMode}
+                lightingMode={lightingMode}
+                focusBody={requestFocus}
                 index={i}
                 selected={selected}
                 select={select}
@@ -265,6 +276,7 @@ function Explorer({
         <span className="badge">
           {demo ? "Synthetic demo" : "JPL Horizons"}
         </span>
+        {onOverview && <button className="utility glass" onClick={onOverview}>Multi-object overview</button>}
         <button
           className="utility glass"
           hidden={immersive}
@@ -316,7 +328,7 @@ function Explorer({
           <button
             disabled={failed}
             className="focus"
-            onClick={() => setFocus({ body: selected })}
+            onClick={() => requestFocus(selected)}
           >
             <Icon name="focus" />
             Focus selected
@@ -326,7 +338,7 @@ function Explorer({
             className="focus"
             onClick={() => {
               setOrigin("earth");
-              setFocus({ body: "near-earth" });
+              requestFocus("near-earth");
             }}
           >
             Near-Earth view
@@ -387,6 +399,22 @@ function Explorer({
                 Independent arc (Earth view)
               </label>
             )}
+          </details>
+          <details>
+            <summary>Camera & lighting</summary>
+            <label className="scene-origin">Illumination
+              <select aria-label="Single-object lighting mode" value={lightingMode}
+                onChange={event => setLightingMode(event.target.value as LightingMode)}>
+                <option value="physical">Physical sunlight</option>
+                <option value="inspection">Inspection lighting · illustrative</option>
+              </select>
+            </label>
+            <button type="button" className="focus" onClick={() => setNavHelp(v => !v)}
+              aria-expanded={navHelp}>Camera navigation help</button>
+            {navHelp && <p className="scene-camera-help">
+              Left drag / one finger: rotate. Right drag / two fingers: pan.
+              Wheel / pinch: zoom. Double-click / double-tap: focus.
+            </p>}
           </details>
           <details>
             <summary>Scene display</summary>
@@ -568,7 +596,7 @@ function Explorer({
           aria-label="Reset view"
           title="Reset view"
           disabled={failed}
-          onClick={() => setFocus({ body: "reset" })}
+          onClick={() => requestFocus("reset")}
         >
           <Icon name="reset" />
         </button>
@@ -686,6 +714,7 @@ function Explorer({
 }
 function App() {
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [mode, setMode] = useState<"overview" | "single">("overview");
   const [active, choose] = useState<Entry>();
   const [loaded, setLoaded] = useState<{ data: Dataset; entry?: Entry }>();
   const [failure, setFailure] = useState<{ message: string; entry?: Entry }>();
@@ -739,6 +768,12 @@ function App() {
     setFailure(undefined);
     choose(entry);
   };
+  if (hasCatalogue && mode === "overview" && entries.length > 1) {
+    return <Overview entries={entries} base={base} openSingle={(entry) => {
+      selectEntry(entry);
+      setMode("single");
+    }} />;
+  }
   if (loaded && loaded.entry === active) {
     return (
       <Explorer
@@ -747,6 +782,7 @@ function App() {
         entries={entries}
         active={active}
         choose={selectEntry}
+        onOverview={hasCatalogue && entries.length > 1 ? () => setMode("overview") : undefined}
       />
     );
   }
