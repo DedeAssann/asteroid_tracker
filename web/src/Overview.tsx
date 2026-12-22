@@ -438,11 +438,11 @@ export function Overview({ entries, base, openSingle }: {
           onChange={event => setSpeed(Number(event.target.value))}>
           {[1, 4, 8, 12].map(rate => <option key={rate} value={rate}>{rate} / s</option>)}
         </select>
-      </div>
+      </div>}
       {timelineOpen && <div className="atlas-time-foot">
         <span>{lunarFiltered ? "MOON + ASTEROID EXACT EPOCHS" : "EXACT VERIFIED EPOCHS"} · NO EXTRAPOLATION</span>
         <span>{frameMode === "near-earth" ? "EARTH-CENTERED" : "SUN-CENTERED"} · J2000 ECLIPTIC</span>
-      </div>
+      </div>}
       {timelineOpen && inventory && (errors > 0 || inventory.omitted > 0) && <details className="atlas-warnings">
         <summary>Data availability / exclusions</summary>
         {inventory.omitted > 0 && <p>{inventory.omitted} entries beyond the first {MAX_OVERVIEW_ENTRIES} were not loaded.</p>}
