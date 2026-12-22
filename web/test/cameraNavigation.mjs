@@ -15,16 +15,19 @@ test("mouse and touch gestures explicitly map to orbit, pan and dolly-pan", () =
   assert.ok(DRAG_THRESHOLD_PX > 2 && DRAG_THRESHOLD_PX < 15);
 });
 
-test("global sunlight and local inspection fill are independently configured", () => {
+test("global sunlight and focused surface inspection are independently configured", () => {
   const overview = file("../src/OverviewScene.tsx");
   const single = file("../src/Scene.tsx");
   const lighting = file("../src/InspectionLighting.tsx");
   for (const scene of [overview, single]) {
     assert.match(scene, /MOUSE_GESTURES/);
     assert.match(scene, /TOUCH_GESTURES/);
-    assert.match(scene, /InspectionFill/);
     assert.match(scene, /directionalLight/);
   }
+  assert.match(overview, /inspection=\{lightingMode === "inspection"/);
+  const celestial = file("../src/CelestialBody.tsx");
+  assert.match(celestial, /inspection \? <meshBasicMaterial/);
+  assert.match(single, /InspectionFill/);
   assert.match(lighting, /mode === "inspection"/);
   assert.match(lighting, /camera.position/);
   assert.doesNotMatch(lighting, /data\.samples\s*=|moonPosition\s*=/);
